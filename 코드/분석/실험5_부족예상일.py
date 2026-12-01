@@ -7,6 +7,13 @@ import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "데이터" / "입력"
+OUT = ROOT / "데이터" / "결과" / "05_부족예상일"
 
 START, END = date(2023, 1, 1), date(2026, 11, 3)
 DAY = timedelta(days=1)
@@ -286,3 +293,71 @@ def run(network, reports, ingredients, out, seed=20261118, repeats=100):
     save_csv(out, "size_profile.csv", ["scenario","group_size","factory_groups","calendar_windows_all_items","calendar_windows_usable_items"], tables["size_profile"])
     save_csv(out, "feature_means.csv", ["scenario","feature","report_window_mean","size_matched_factory_mean","shuffled_window_mean"], tables["means"])
     save_csv(out, "permutations.csv", ["scenario","iteration","similarity"], tables["null"])
+
+
+def main():
+    folder = OUT
+    folder.mkdir(parents=True, exist_ok=True)
+    inputs = json.loads((DATA / "calendar_counts.json").read_text(encoding="utf-8"))
+    factories = pd.read_csv(DATA / "factory_profiles.csv", float_precision="round_trip")
+    windows = pd.read_csv(DATA / "window_counts.csv")
+    profiles = pd.read_csv(DATA / "window_profiles.csv", float_precision="round_trip")
+    comparisons, trials, feature_means, sizes = [], [], [], []
+    for tag, width, offset, dimension in SCENARIOS:
+        features = list(FEATURES[:dimension])
+        observed_windows = windows.loc[windows.scenario == tag]
+        site_vectors = {
+            n: list(frame[features].itertuples(index=False, name=None))
+            for n, frame in factories.loc[factories.n >= 2].groupby("n")
+        }
+        draws = profiles.loc[profiles.scenario == tag].groupby("iteration", sort=True)
+        observed_groups = draws.get_group(0)
+        within = {n: mean_distance(site_vectors[n], site_vectors[n])
+                  for n in observed_groups.usable_items.unique()}
+        scores, shuffled_means = [], []
+        for iteration, frame in draws:
+            shapes = list(zip(frame.usable_items, frame[features].itertuples(index=False, name=None)))
+            score, detail = summarize_shapes(shapes, site_vectors, within)
+            if iteration == 0:
+                observed = score
+                strata = detail
+            else:
+                scores.append(score)
+                trials.append(dict(scenario=tag, iteration=iteration, similarity=score))
+                shuffled_means.append(frame[features].mean())
+        if len(scores) != inputs["requested_repeats"]:
+            raise ValueError(f"{tag} 재배치 시행 수를 확인하세요.")
+        used = len(observed_groups)
+        exceeded = sum(score >= observed - 1e-12 for score in scores)
+        for n, nw, nf, sim in strata:
+            sizes.append(dict(scenario=tag, usable_items=n, windows=nw, same_size_sites=nf, similarity=sim))
+        for i, feature in enumerate(features):
+            factory_mean = sum(nw * statistics.mean(v[i] for v in site_vectors[n])
+                               for n, nw, _, _ in strata) / used
+            feature_means.append(dict(scenario=tag, feature=feature,
+                                      report_window_mean=observed_groups[feature].mean(),
+                                      size_matched_factory_mean=factory_mean,
+                                      shuffled_window_mean=statistics.mean(r[feature] for r in shuffled_means)))
+        comparisons.append(dict(
+            scenario=tag, width_days=width, offset_days=offset, features="|".join(features),
+            observation_windows=len(observed_windows), used_windows=used, all_sites=len(factories),
+            compared_sites=sum(nf for _, _, nf, _ in strata),
+            complete_window_items=int(observed_windows.all_items.sum()),
+            metadata_complete_items=int(observed_windows.usable_items.sum()),
+            scored_items=int(observed_groups.usable_items.sum()),
+            outside_complete_windows=int(inputs["report_metadata"]["unique_items"] - observed_windows.all_items.sum()),
+            too_small_windows=int((observed_windows.usable_items < 2).sum()),
+            no_equal_size_windows=int(observed_windows.status.eq("no_equal_size_site").sum()),
+            observed=observed, repeats=len(scores), null_mean=statistics.mean(scores),
+            null_q025=quantile(scores, .025), null_q975=quantile(scores, .975),
+            excess_over_null=observed - statistics.mean(scores), null_at_least_observed=exceeded,
+            p_one_sided=(1 + exceeded) / (1 + len(scores)), variable_reference=max(scores) - min(scores) > 1e-12))
+    for name, rows in [("comparison", comparisons), ("permutations", trials), ("feature_means", feature_means),
+                       ("size_comparison", sizes)]:
+        pd.DataFrame(rows).to_csv(folder / (name + ".csv"), index=False)
+    (folder / "summary.json").write_text(json.dumps({**inputs, "scenarios": comparisons},
+                                                    ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

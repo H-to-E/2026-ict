@@ -10,14 +10,15 @@ from pathlib import Path
 import pandas as pd
 
 
-ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "results" / "supplementary_windows"
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "데이터/결과/06_월별제조소"
 SEED = 20261118
 
 
-def main():
-    reports = pd.read_csv(ROOT / "data/reports/shortage_reports.csv", dtype=str, keep_default_na=False)
-    registry = pd.read_csv(ROOT / "results/source/products.csv", dtype=str, keep_default_na=False,
+def raw_analysis():
+    output = ROOT / "데이터/비공개결과/월별제조소"
+    reports = pd.read_csv(ROOT / "데이터/개별원자료/공급보고/shortage_reports.csv", dtype=str, keep_default_na=False)
+    registry = pd.read_csv(ROOT / "데이터/비공개결과/허가/products.csv", dtype=str, keep_default_na=False,
                            usecols=["item_seq", "bundle_site_labels"])
     # 당시 '775건 품목 매칭' 시트의 제조소 표기는 같은 품목기준코드의 등록 제조소와 일치한다.
     reports = reports.merge(registry, how="left", left_on="ITEM_SEQ", right_on="item_seq", validate="many_to_one")
@@ -65,17 +66,17 @@ def main():
                         "전체 품목": len(products), "제조소 확인 품목": sum(counts.values()),
                         "관측 제조소": len(counts), "공유 제조소": len(shared), "제조소 공유 품목": sum(shared),
                         "제조소 공유 관측률": len(shared) / len(counts) if counts else None})
-    OUTPUT.mkdir(exist_ok=True, parents=True)
+    output.mkdir(exist_ok=True, parents=True)
     data = pd.DataFrame(monthly)
     window_data = pd.DataFrame(windows)
-    pd.DataFrame(pairs).sort_values("보고 연월").to_csv(OUTPUT / "observed_pairs.csv", index=False, encoding="utf-8-sig")
-    save_summary(data, window_data)
+    pd.DataFrame(pairs).sort_values("보고 연월").to_csv(output / "observed_pairs.csv", index=False, encoding="utf-8-sig")
+    save_summary(data, window_data, output)
 
 
-def save_summary(data, window_data):
-    OUTPUT.mkdir(exist_ok=True, parents=True)
-    data.to_csv(OUTPUT / "calendar_months.csv", index=False, encoding="utf-8-sig")
-    window_data.to_csv(OUTPUT / "rolling_30_days.csv", index=False, encoding="utf-8-sig")
+def save_summary(data, window_data, output=OUTPUT):
+    output.mkdir(exist_ok=True, parents=True)
+    data.to_csv(output / "calendar_months.csv", index=False, encoding="utf-8-sig")
+    window_data.to_csv(output / "rolling_30_days.csv", index=False, encoding="utf-8-sig")
     sample = data.loc[data["추첨 순서"].notna()]
     # 불명확한 달을 0으로 처리하지 않는다. 각 비율을 계산할 수 있는 구간만 평균에 포함한다.
     summary = {"seed": SEED, "eligible_reporting_months": int((data["보고 건수"] > 0).sum()),
@@ -87,11 +88,11 @@ def save_summary(data, window_data):
                "calendar_mean_monthly_pair_agreement": float(sample["월별 일치율"].mean()),
                "days30_evaluable_windows": int(window_data["제조소 공유 관측률"].count()),
                "days30_mean_shared_site_fraction": float(window_data["제조소 공유 관측률"].mean())}
-    (OUTPUT / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
-def public_months():
-    counts = pd.read_csv(ROOT / "data/reports/month_counts.csv")
+def main():
+    counts = pd.read_csv(ROOT / "데이터/입력/month_counts.csv")
     calendar = counts.loc[counts.window == "calendar"].set_index("month").sort_index()
     windows = counts.loc[counts.window == "30_days"].set_index("month")
     eligible = list(calendar.index[calendar.reports > 0])
@@ -120,8 +121,8 @@ def public_months():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--public", action="store_true", help="월별 집계에서 40개월을 다시 추첨")
-    if parser.parse_args().public:
-        public_months()
+    parser.add_argument("--raw", action="store_true", help="개별 보고에서 다시 집계")
+    if parser.parse_args().raw:
+        raw_analysis()
     else:
         main()

@@ -8,7 +8,5 @@
   "oral_missing_products_outside_observed_groups": 594,
   "median_hhi_observed": 0.7024793388429753,
   "median_hhi_distinct_site_scenario": 0.28,
-  "median_hhi_largest_site_scenario": 0.8347107438016529,
-  "removal_seed": 20261109,
-  "random_repetitions_per_k": 1000
+  "median_hhi_largest_site_scenario": 0.8347107438016529
 }

@@ -12,9 +12,9 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "source"
-OUT = ROOT / "results" / "source"
+ROOT = Path(__file__).resolve().parents[3]
+DATA = ROOT / "데이터" / "개별원자료" / "허가"
+OUT = ROOT / "데이터" / "비공개결과" / "허가"
 
 # 연구에서 읽는 열만 보존한다. 모든 식별자와 용량 문자열은 원문 그대로 읽는다.
 SOURCE_COLUMNS = {
