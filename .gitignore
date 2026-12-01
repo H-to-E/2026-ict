@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+data/source/0*.csv.gz
+data/source/0*.csv.xz
+data/reports/*.xlsx
+data/reports/shortage_reports.csv
+results/source/
+results/reports/linked_products.csv
+results/reports/linked_groups.csv
+results/reports/calendar/events.csv
+results/reports/calendar/factory_groups.csv
+results/supplementary_windows/observed_pairs.csv

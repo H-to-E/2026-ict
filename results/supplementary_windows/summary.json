@@ -1,0 +1,13 @@
+{
+  "seed": 20261118,
+  "eligible_reporting_months": 45,
+  "sampled_months": 40,
+  "sampled_reports": 352,
+  "calendar_evaluable_months": 4,
+  "calendar_same_site_pairs": 3,
+  "calendar_known_pairs": 4,
+  "calendar_possible_pairs": 1384,
+  "calendar_mean_monthly_pair_agreement": 0.75,
+  "days30_evaluable_windows": 10,
+  "days30_mean_shared_site_fraction": 0.3
+}

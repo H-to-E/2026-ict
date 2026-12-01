@@ -1,0 +1,26 @@
+{
+  "01_approval_list.csv": {
+    "rows": 42711,
+    "source_csv_sha256": "7cd4a28b488c0946bc13235e74456c5711dab9b480eef08d442b64ef3b2569b1",
+    "projection_file": "01_approval_list.csv.gz",
+    "projection_sha256": "399825c14d019ea18c23d8fa367326863ae8336c98c3881fcb59be525f921c71"
+  },
+  "02_ingredients.csv": {
+    "rows": 125504,
+    "source_csv_sha256": "d747fe5c967cf9edac2be0be16d7a9399719c679b44f77fb9f20e4b8c351f85d",
+    "projection_file": "02_ingredients.csv.gz",
+    "projection_sha256": "94c08a4c439c288ffdb3f76d15f01fc1280673557b74f53347fd1753dc7490df"
+  },
+  "03_manufacturing_bundle.csv": {
+    "rows": 16276,
+    "source_csv_sha256": "cdc16e2cdf721eb2ca3ba516499f35046dfe7a1115b71baa80288bbda329b65d",
+    "projection_file": "03_manufacturing_bundle.csv.gz",
+    "projection_sha256": "cca04fe38e8801182a23b66c33a7658bf8ebda1bb68f9d670b14b812bddaba8a"
+  },
+  "05_approval_detail_full.csv": {
+    "rows": 42711,
+    "source_csv_sha256": "364a72cf4fc80162a1a0fe4ac3e7c4ce883a07ba7002bc7607ddf61e52c827f2",
+    "projection_file": "05_approval_detail_full.csv.xz",
+    "projection_sha256": "b7513e90cec765a44ea539816b6137e3a066848d7573a0052bc0ae3c37d1f949"
+  }
+}

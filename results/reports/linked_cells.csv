@@ -1,0 +1,69 @@
+﻿mode,comparison,stratum,metric,n_focal,n_ref,focal,ref
+기본,structure,10+,loss,2,405,0.3333333333333333,0.549998953868533
+기본,structure,2,loss,5,57,0.5,0.9912280701754386
+기본,structure,3–4,loss,12,147,0.45833333333333326,0.9540816326530612
+기본,structure,5–9,loss,10,203,0.4583333333333333,0.8547443115177105
+기본,report_band_coverage,내복 / 10+ / 0–50%,shared,1,117,1.0,0.9914529914529915
+기본,report_band_coverage,내복 / 10+ / 0–50%,loss,1,117,1.0,0.5734459868718442
+기본,report_band_coverage,내복 / 10+ / 0–50%,pair_fraction,1,117,1.0,0.43439736723771344
+기본,report_band_coverage,내복 / 3–4 / 100%,shared,1,29,1.0,1.0
+기본,report_band_coverage,내복 / 3–4 / 100%,loss,1,29,1.0,0.925287356321839
+기본,report_band_coverage,내복 / 3–4 / 100%,pair_fraction,1,29,1.0,0.8735632183908046
+기본,report_band_coverage,내복 / 3–4 / >50–<100%,shared,6,65,1.0,0.9692307692307692
+기본,report_band_coverage,내복 / 3–4 / >50–<100%,loss,6,65,1.0,0.958974358974359
+기본,report_band_coverage,내복 / 3–4 / >50–<100%,pair_fraction,6,65,1.0,0.9282051282051281
+기본,report_band_coverage,외용 / 2 / 100%,shared,2,12,1.0,0.8333333333333334
+기본,report_band_coverage,외용 / 2 / 100%,loss,2,12,1.0,0.875
+기본,report_band_coverage,외용 / 2 / 100%,pair_fraction,2,12,1.0,0.8333333333333334
+기본,report_band_coverage,주사 / 3–4 / >50–<100%,shared,1,8,0.0,0.625
+기본,report_band_coverage,주사 / 3–4 / >50–<100%,loss,1,8,0.5,0.7291666666666666
+기본,report_band_coverage,주사 / 3–4 / >50–<100%,pair_fraction,1,8,0.0,0.5833333333333334
+기본,report_exact_coverage,내복 / 3 / 100%,shared,1,18,1.0,1.0
+기본,report_exact_coverage,내복 / 3 / 100%,loss,1,18,1.0,0.9629629629629629
+기본,report_exact_coverage,내복 / 3 / 100%,pair_fraction,1,18,1.0,0.9259259259259258
+기본,report_exact_coverage,내복 / 3 / >50–<100%,shared,6,44,1.0,0.9545454545454546
+기본,report_exact_coverage,내복 / 3 / >50–<100%,loss,6,44,1.0,0.9772727272727273
+기본,report_exact_coverage,내복 / 3 / >50–<100%,pair_fraction,6,44,1.0,0.9545454545454546
+기본,report_exact_coverage,내복 / 10 / 0–50%,shared,1,12,1.0,0.9166666666666666
+기본,report_exact_coverage,내복 / 10 / 0–50%,loss,1,12,1.0,0.8250000000000001
+기본,report_exact_coverage,내복 / 10 / 0–50%,pair_fraction,1,12,1.0,0.7083333333333334
+기본,report_exact_coverage,외용 / 2 / 100%,shared,2,12,1.0,0.8333333333333334
+기본,report_exact_coverage,외용 / 2 / 100%,loss,2,12,1.0,0.875
+기본,report_exact_coverage,외용 / 2 / 100%,pair_fraction,2,12,1.0,0.8333333333333334
+기본,report_exact_coverage,주사 / 3 / >50–<100%,shared,1,7,0.0,0.5714285714285714
+기본,report_exact_coverage,주사 / 3 / >50–<100%,loss,1,7,0.5,0.7857142857142857
+기본,report_exact_coverage,주사 / 3 / >50–<100%,pair_fraction,1,7,0.0,0.5714285714285714
+부분일치 제외,structure,10+,loss,2,404,0.3333333333333333,0.5498517882958698
+부분일치 제외,structure,2,loss,5,57,0.5,0.9912280701754386
+부분일치 제외,structure,3–4,loss,14,151,0.44642857142857134,0.9519867549668874
+부분일치 제외,structure,5–9,loss,8,200,0.47916666666666663,0.8548154761904762
+부분일치 제외,report_band_coverage,내복 / 10+ / 0–50%,shared,1,116,1.0,0.9913793103448276
+부분일치 제외,report_band_coverage,내복 / 10+ / 0–50%,loss,1,116,1.0,0.5739867773990646
+부분일치 제외,report_band_coverage,내복 / 10+ / 0–50%,pair_fraction,1,116,1.0,0.43523387352973997
+부분일치 제외,report_band_coverage,내복 / 3–4 / 100%,shared,1,29,1.0,1.0
+부분일치 제외,report_band_coverage,내복 / 3–4 / 100%,loss,1,29,1.0,0.925287356321839
+부분일치 제외,report_band_coverage,내복 / 3–4 / 100%,pair_fraction,1,29,1.0,0.8735632183908046
+부분일치 제외,report_band_coverage,내복 / 3–4 / >50–<100%,shared,6,65,1.0,0.9692307692307692
+부분일치 제외,report_band_coverage,내복 / 3–4 / >50–<100%,loss,6,65,1.0,0.958974358974359
+부분일치 제외,report_band_coverage,내복 / 3–4 / >50–<100%,pair_fraction,6,65,1.0,0.9282051282051281
+부분일치 제외,report_band_coverage,외용 / 2 / 100%,shared,2,12,1.0,0.8333333333333334
+부분일치 제외,report_band_coverage,외용 / 2 / 100%,loss,2,12,1.0,0.875
+부분일치 제외,report_band_coverage,외용 / 2 / 100%,pair_fraction,2,12,1.0,0.8333333333333334
+부분일치 제외,report_band_coverage,주사 / 3–4 / >50–<100%,shared,1,8,0.0,0.625
+부분일치 제외,report_band_coverage,주사 / 3–4 / >50–<100%,loss,1,8,0.5,0.7291666666666666
+부분일치 제외,report_band_coverage,주사 / 3–4 / >50–<100%,pair_fraction,1,8,0.0,0.5833333333333334
+부분일치 제외,report_exact_coverage,내복 / 3 / 100%,shared,1,18,1.0,1.0
+부분일치 제외,report_exact_coverage,내복 / 3 / 100%,loss,1,18,1.0,0.9629629629629629
+부분일치 제외,report_exact_coverage,내복 / 3 / 100%,pair_fraction,1,18,1.0,0.9259259259259258
+부분일치 제외,report_exact_coverage,내복 / 3 / >50–<100%,shared,6,45,1.0,0.9555555555555556
+부분일치 제외,report_exact_coverage,내복 / 3 / >50–<100%,loss,6,45,1.0,0.9777777777777777
+부분일치 제외,report_exact_coverage,내복 / 3 / >50–<100%,pair_fraction,6,45,1.0,0.9555555555555556
+부분일치 제외,report_exact_coverage,내복 / 10 / 0–50%,shared,1,12,1.0,0.9166666666666666
+부분일치 제외,report_exact_coverage,내복 / 10 / 0–50%,loss,1,12,1.0,0.8250000000000001
+부분일치 제외,report_exact_coverage,내복 / 10 / 0–50%,pair_fraction,1,12,1.0,0.7083333333333334
+부분일치 제외,report_exact_coverage,외용 / 2 / 100%,shared,2,12,1.0,0.8333333333333334
+부분일치 제외,report_exact_coverage,외용 / 2 / 100%,loss,2,12,1.0,0.875
+부분일치 제외,report_exact_coverage,외용 / 2 / 100%,pair_fraction,2,12,1.0,0.8333333333333334
+부분일치 제외,report_exact_coverage,주사 / 3 / >50–<100%,shared,1,7,0.0,0.5714285714285714
+부분일치 제외,report_exact_coverage,주사 / 3 / >50–<100%,loss,1,7,0.5,0.7857142857142857
+부분일치 제외,report_exact_coverage,주사 / 3 / >50–<100%,pair_fraction,1,7,0.0,0.5714285714285714

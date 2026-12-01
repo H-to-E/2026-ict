@@ -1,0 +1,7 @@
+metric,cohort,numerator,denominator,proportion
+single_holder,연결,252,333,0.7567567567567568
+observed_sharing,연결,10,81,0.12345679012345678
+site_reported,연결,33,213,0.15492957746478872
+single_holder,미연결,2212,3879,0.5702500644496004
+observed_sharing,미연결,868,1667,0.5206958608278345
+site_reported,미연결,9643,17759,0.5429922856016668

@@ -1,0 +1,26 @@
+{
+  "기본": {
+    "eligible_products": 19057,
+    "groups": 841,
+    "shared": 812,
+    "unshared": 29,
+    "linked": 12,
+    "unlinked": 829,
+    "shared_median": 4.0,
+    "shared_min": 1,
+    "shared_max": 35,
+    "shared_lose_two": 809
+  },
+  "부분일치 제외": {
+    "eligible_products": 18959,
+    "groups": 841,
+    "shared": 812,
+    "unshared": 29,
+    "linked": 12,
+    "unlinked": 829,
+    "shared_median": 4.0,
+    "shared_min": 1,
+    "shared_max": 35,
+    "shared_lose_two": 809
+  }
+}
