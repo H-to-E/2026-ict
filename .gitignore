@@ -13,3 +13,6 @@ data/collections/
 /data/raw/*.csv.xz
 
 /데이터/
+
+/code/data/full_collection/
+/code/exports/

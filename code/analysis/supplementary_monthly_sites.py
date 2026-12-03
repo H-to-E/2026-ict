@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from preprocessing.approvals import projection_path
+from preprocessing.approvals import source_rows
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +18,7 @@ SEED = 20261118
 
 def main():
     output = OUTPUT
-    reports = pd.read_csv(projection_path("04_shortage_reports.csv"), dtype=str, keep_default_na=False)
+    reports = pd.DataFrame(source_rows("04_shortage_reports.csv"))
     registry = pd.read_csv(ROOT / "data/results/preprocessing/products.csv", dtype=str, keep_default_na=False,
                            usecols=["item_seq", "bundle_site_labels"])
     # 당시 '775건 품목 매칭' 시트의 제조소 표기는 같은 품목기준코드의 등록 제조소와 일치한다.

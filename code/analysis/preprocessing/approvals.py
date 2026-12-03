@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 from collections import Counter, defaultdict
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
@@ -39,17 +39,14 @@ SOURCE_COLUMNS = {
         "MAIN_ITEM_INGR", "MATERIAL_NAME", "CHART", "UD_DOC_DATA", "CNSGN_MANUF",
     ),
 }
-UNIT_TO_MG = {
-    "그램": "1000", "그람": "1000", "g": "1000",
-    "밀리그램": "1", "밀리그람": "1", "mg": "1",
-    "마이크로그램": "0.001", "mcg": "0.001", "μg": "0.001", "ug": "0.001",
+# 전체 수집 원본에서 각 서비스의 결과를 저장하는 폴더 이름
+COLLECTION_SERVICES = {
+    "01_approval_list.csv": "approval_list",
+    "02_ingredients.csv": "ingredients",
+    "03_manufacturing_bundle.csv": "bundle",
+    "04_shortage_reports.csv": "shortage",
+    "05_approval_detail_full.csv": "approval_detail",
 }
-UNIT_BASIS = re.compile(
-    r"(?:이\s*약\s*)?1\s*(정|캡슐)\s*"
-    r"(?:\([^()]+\)|\d+(?:\.\d+)?\s*(?:밀리그램|밀리그람|mg|그램|그람|g))?\s*(?:중)?"
-)
-SPECIAL = re.compile(r"서방|장용|지속성|지연방출|구강붕해|구강내붕해|붕해정|분산정|츄어블|씹어|설하|트로키|발포|저작|질정|흡입")
-ORAL = re.compile(r"경구\s*(?:로\s*)?투여|경구\s*복용|복용한다|복용합니다")
 PRODUCT_COLUMNS = [
     "item_seq", "item_name", "holder_name", "holder_id", "active_code_key",
     "bundle_site_labels", "refined_group_key", "edi_code", "permit_date", "cancel_date",
@@ -62,6 +59,11 @@ def projection_path(filename, directory=None):
     if directory is None:
         directory = Path(os.environ.get("MFDS_INPUT_DIR", DATA))
     return directory / (filename + suffix)
+
+
+def complete_collection(directory):
+    return all((directory / service / "records.jsonl.gz").is_file()
+               for service in COLLECTION_SERVICES.values())
 
 
 def complete_sources(directory):
@@ -121,86 +123,143 @@ def project_sources(raw_directory):
 
 def source_rows(filename):
     # 긴 허가 상세 문서와 CSV 내부의 줄바꿈을 보존한다.
-    path = projection_path(filename)
+    directory = Path(os.environ.get("MFDS_INPUT_DIR", DATA))
+    records = directory / COLLECTION_SERVICES[filename] / "records.jsonl.gz"
+    if records.is_file():
+        with gzip.open(records, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                yield {field: "" if row.get(field) is None else str(row[field])
+                       for field in SOURCE_COLUMNS[filename]}
+        return
+    path = projection_path(filename, directory)
     opener = lzma.open if path.suffix == ".xz" else gzip.open
     with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
         yield from csv.DictReader(stream)
 
 
-def norm(value):
-    return " ".join((value or "").split())
+# detail_analysis.py의 성분 코드 해석과 경구 고형제 규격 판정.
+def NORM(value):
+    return " ".join(str(value or "").split())
 
 
-def coded_ingredients(text):
-    # 원문 표기에서 모든 성분 코드를 해석할 수 있고 중복 코드가 없을 때만 채택한다.
-    entries = []
-    for part in norm(text).split("|"):
-        match = re.fullmatch(r"\[(M\d+)\](.+)", part)
-        if not match:
-            return []
-        entries.append((match[1], norm(match[2])))
-    if len({code for code, name in entries}) != len(entries):
-        return []
-    return sorted(entries)
-
-
-def mass_mg(quantity, unit):
-    quantity, unit = norm(quantity), norm(unit)
-    if unit not in UNIT_TO_MG or not re.fullmatch(r"(?:\d+(?:\.\d*)?|\.\d+)", quantity):
+def codes(s):
+    parts = NORM(s).split("|")
+    out = []
+    for p in parts:
+        m = re.fullmatch(r"\[(M\d+)\](.+)", p)
+        if not m:
+            return None
+        out.append((m[1], NORM(m[2])))
+    if len(set(c for c, _ in out)) != len(out):
         return None
-    amount = Decimal(quantity) * Decimal(UNIT_TO_MG[unit])
-    return amount if amount > 0 else None
+    return sorted(out)
 
 
-def refined_group(detail, ingredients, entries):
-    """기존 연구의 제외 순서대로 단일 성분·단위당 함량·제형·경구 투여를 확인한다."""
-    if len(entries) != 1:
-        return "", "not_single_coded_active"
-    if len(ingredients) != 1:
-        return "", "not_one_ingredient_api_row"
+def xmltext(s):
+    return NORM(
+        html.unescape(
+            re.sub(r"<[^>]+>", " ", str(s or "").replace("<![CDATA[", " ").replace("]]>", " "))
+        )
+    )
 
-    code, name = entries[0]
-    ingredient = ingredients[0]
-    if norm(ingredient["MTRAL_CODE"]) != code:
-        return "", "ingredient_code_disagreement"
-    mass = mass_mg(ingredient["QNT"], ingredient["INGD_UNIT_CD"])
+
+def mg(q, u):
+    units = {
+        "그램": Decimal(1000),
+        "그람": Decimal(1000),
+        "g": Decimal(1000),
+        "밀리그램": Decimal(1),
+        "밀리그람": Decimal(1),
+        "mg": Decimal(1),
+        "마이크로그램": Decimal(".001"),
+        "mcg": Decimal(".001"),
+        "μg": Decimal(".001"),
+        "ug": Decimal(".001"),
+    }
+    if NORM(u) not in units or not re.fullmatch(r"(?:\d+(?:\.\d*)?|\.\d+)", NORM(q)):
+        return None
+    try:
+        v = Decimal(NORM(q)) * units[NORM(u)]
+    except InvalidOperation:
+        return None
+    return v if v > 0 else None
+
+
+def refine(row, ingredient_rows):
+    """Conservative one-ingredient, mass-per-unit, text-qualified oral solid subgroup.
+    No inference of biological interchangeability, salt equivalence, or immediate release.
+    """
+    cs = codes(row.get("MAIN_ITEM_INGR"))
+    if not cs or len(cs) != 1:
+        return None, "not_single_coded_active"
+    if len(ingredient_rows) != 1:
+        return None, "not_one_ingredient_api_row"
+    ir = ingredient_rows[0]
+    if NORM(ir.get("MTRAL_CODE")) != cs[0][0]:
+        return None, "ingredient_code_disagreement"
+    mass = mg(ir.get("QNT"), ir.get("INGD_UNIT_CD"))
     if mass is None:
-        return "", "nonpositive_or_nonmass_quantity"
-
-    material = norm(detail["MATERIAL_NAME"])
+        return None, "nonpositive_or_nonmass_quantity"
+    material = NORM(row.get("MATERIAL_NAME"))
+    # Exactly one material block, with a full single-unit basis and same coded ingredient name.
     if material.count("성분명") != 1 or material.count("총량") != 1:
-        return "", "multiple_or_unparsed_material_blocks"
+        return None, "multiple_or_unparsed_material_blocks"
     fields = {}
-    for part in material.split("|"):
-        if ":" in part:
-            key, value = part.split(":", 1)
-            fields[norm(key)] = norm(value)
-    if fields.get("성분명") != name or norm(ingredient["MTRAL_NM"]) != name:
-        return "", "ingredient_name_disagreement"
-    if mass_mg(fields.get("분량"), fields.get("단위")) != mass:
-        return "", "material_quantity_disagreement"
-    basis = UNIT_BASIS.fullmatch(fields.get("총량", ""))
-    if not basis:
-        return "", "unconfirmed_one_unit_basis"
-
-    chart = norm(detail["CHART"])
-    if SPECIAL.search(norm(detail["ITEM_NAME"]) + " " + chart):
-        return "", "special_release_or_presentation_marker"
-    if basis[1] == "정" and re.search(r"필름\s*(?:코팅|코트|코오팅)", chart) and re.search(r"정(?:제)?", chart):
+    for bit in material.split("|"):
+        if ":" in bit:
+            k, v = bit.split(":", 1)
+            fields[NORM(k)] = NORM(v)
+    if NORM(fields.get("성분명")) != cs[0][1] or NORM(ir.get("MTRAL_NM")) != cs[0][1]:
+        return None, "ingredient_name_disagreement"
+    if mg(fields.get("분량"), fields.get("단위")) != mass:
+        return None, "material_quantity_disagreement"
+    basis = NORM(fields.get("총량"))
+    bm = re.fullmatch(
+        r"(?:이\s*약\s*)?1\s*(정|캡슐)\s*(?:\([^()]+\)|\d+(?:\.\d+)?\s*(?:밀리그램|밀리그람|mg|그램|그람|g))?\s*(?:중)?",
+        basis,
+    )
+    if not bm:
+        return None, "unconfirmed_one_unit_basis"
+    chart = NORM(row.get("CHART"))
+    combined = NORM(row.get("ITEM_NAME")) + " " + chart
+    special = r"서방|장용|지속성|지연방출|구강붕해|구강내붕해|붕해정|분산정|츄어블|씹어|설하|트로키|발포|저작|질정|흡입"
+    if re.search(special, combined):
+        return None, "special_release_or_presentation_marker"
+    form = None
+    if (
+        bm[1] == "정"
+        and re.search(r"필름\s*(?:코팅|코트|코오팅)", chart)
+        and re.search(r"정(?:제)?", chart)
+    ):
         form = "film_coated_tablet_text"
-    elif basis[1] == "캡슐" and re.search(r"경질\s*캡슐", chart):
+    elif bm[1] == "캡슐" and re.search(r"경질\s*캡슐", chart):
         form = "hard_capsule_text"
-    elif basis[1] == "캡슐" and re.search(r"연질\s*캡슐", chart):
+    elif bm[1] == "캡슐" and re.search(r"연질\s*캡슐", chart):
         form = "soft_capsule_text"
-    else:
-        return "", "presentation_not_explicit_in_chart"
-    # 허가문서 XML 표지와 CDATA 구획을 걷어내고 경구 투여 문구를 검색한다.
-    document = detail["UD_DOC_DATA"].replace("<![CDATA[", " ").replace("]]>", " ")
-    plain = norm(html.unescape(re.sub(r"<[^>]+>", " ", document)))
-    if not ORAL.search(plain):
-        return "", "no_oral_dosing_text_marker"
-    key = [code, format(mass.normalize(), "f"), "mg_per_unit", form, "no_special_marker_observed"]
-    return json.dumps(key, ensure_ascii=False, separators=(",", ":")), "included"
+    if not form:
+        return None, "presentation_not_explicit_in_chart"
+    ud = xmltext(row.get("UD_DOC_DATA"))
+    route = re.search(r"경구\s*(?:로\s*)?투여|경구\s*복용|복용한다|복용합니다", ud)
+    if not route:
+        return None, "no_oral_dosing_text_marker"
+    amount = format(mass.normalize(), "f")
+    key = json.dumps(
+        [cs[0][0], amount, "mg_per_unit", form, "no_special_marker_observed"],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return {
+        "group_key": key,
+        "active_code": cs[0][0],
+        "active_name": cs[0][1],
+        "amount_mg_per_unit": amount,
+        "presentation_rule": form,
+        "basis_raw": basis,
+        "route_evidence": ud[max(0, route.start() - 60) : route.end() + 100],
+        "chart_raw": chart,
+        "material_raw": material,
+    }, "included"
 
 
 def observed_sites(approvals):
@@ -210,7 +269,7 @@ def observed_sites(approvals):
         for prefix, key in (("trust", "trustIndutyCode"), ("cnsgn", "cnsgnItemSeq")):
             evidence = records[row[key]]
             for suffix in ("ItemName", "Manuf", "CancelName", "EntpName"):
-                value = norm(row[prefix + suffix])
+                value = NORM(row[prefix + suffix])
                 if value:
                     evidence[suffix].add(value)
 
@@ -223,7 +282,7 @@ def observed_sites(approvals):
             continue
         if any("수출" in name for name in evidence["ItemName"] | {approval["ITEM_NAME"]}):
             continue
-        if evidence["EntpName"] != {norm(approval["ENTP_NAME"])} or not evidence["Manuf"]:
+        if evidence["EntpName"] != {NORM(approval["ENTP_NAME"])} or not evidence["Manuf"]:
             continue
         sites[item] = sorted(evidence["Manuf"])
     return sites
@@ -232,7 +291,7 @@ def observed_sites(approvals):
 def main():
     selected = os.environ.get("MFDS_INPUT_DIR")
     if selected:
-        if not complete_sources(Path(selected)):
+        if not (complete_collection(Path(selected)) or complete_sources(Path(selected))):
             raise FileNotFoundError(f"선택한 수집 폴더에 API 표 5개가 모두 있어야 합니다: {selected}")
     else:
         os.environ["MFDS_INPUT_DIR"] = str(prepare_paper_sources())
@@ -268,9 +327,10 @@ def main():
                 continue
             stats["normal_non_export_finished"] += 1
             approval = approvals[item]
-            entries = coded_ingredients(detail["MAIN_ITEM_INGR"])
+            entries = codes(detail["MAIN_ITEM_INGR"]) or []
             active = "|".join(code for code, name in entries)
-            group, reason = refined_group(detail, ingredients[item], entries)
+            refined, reason = refine(detail, ingredients[item])
+            group = refined["group_key"] if refined else ""
             reasons[reason] += 1
             if group:
                 stats["refined_eligible_products"] += 1

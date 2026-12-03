@@ -9,50 +9,86 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data" / "results" / "04_max_loss"
-SEED = 20261118
 REPEATS = 20_000
 
 
-def stratified(sample, keys, flag, outcomes, compare_reports):
-    """양쪽 군이 있는 층만 남겨 기준군 분포로 표준화하고, 층 내 보고 표지를 재배치한다."""
-    strata = []
-    for key, members in sample.groupby(keys, sort=True):
-        mask = members[flag].to_numpy(dtype=bool)
-        if mask.any() and (~mask).any():
-            strata.append((key, members[outcomes].to_numpy(dtype=float), mask))
-    n_focus = sum(int(m.sum()) for _, _, m in strata)
-    n_ref = sum(int((~m).sum()) for _, _, m in strata)
-    means = np.zeros((2, len(outcomes)))
-    differences = np.zeros((REPEATS, len(outcomes)))
-    rng = np.random.default_rng(SEED)
-    cells = []
-    for key, values, mask in strata:
-        count, size = int(mask.sum()), len(mask)
-        weight = count / n_focus
-        a = values[mask].mean(axis=0)
-        b = values[~mask].mean(axis=0)
-        means[0] += weight * a
-        means[1] += weight * b
-        cells.extend(dict(stratum=" / ".join(map(str, key if isinstance(key, tuple) else (key,))),
-                          metric=name, n_focal=count, n_ref=size-count, focal=a[i], ref=b[i])
-                     for i, name in enumerate(outcomes))
-        if compare_reports:
-            # 층의 보고 연결군 수는 유지한다. 동일한 난수 추출을 모든 결과 변수에 적용한다.
-            selections = np.array([rng.choice(size, count, replace=False) for _ in range(REPEATS)])
-            chosen = values[selections].sum(axis=1)
-            differences += weight * (chosen / count - (values.sum(axis=0) - chosen) / (size - count))
-    results = []
-    for i, metric in enumerate(outcomes):
-        diff = means[0, i] - means[1, i]
-        row = dict(metric=metric, n_focal=n_focus, n_ref=n_ref, focal=means[0, i], ref=means[1, i],
-                   difference=diff, strata=len(strata))
-        if compare_reports:
-            exceed = np.count_nonzero(np.abs(differences[:, i]) >= abs(diff) - 1e-12)
-            row.update(null025=np.quantile(differences[:, i], .025),
-                       null975=np.quantile(differences[:, i], .975),
-                       permutation_p=(1 + exceed) / (REPEATS + 1))
-        results.append(row)
-    return results, cells
+# 연구 당시 linked_analysis.py의 품목군 계산, 분류, 층화 비교 함수.
+def describe_group(code, products):
+    site_holders = defaultdict(set)
+    sole_site = Counter()
+    observed_holders = set()
+    for row in products.itertuples():
+        if row.sites:
+            observed_holders.add(row.h)
+        for site in row.sites:
+            site_holders[site].add(row.h)
+        if len(row.sites) == 1:
+            sole_site[row.sites[0]] += 1
+    n_obs = sum(bool(s) for s in products.sites)
+    n_holders = products.h.nunique()
+    sh = {s for s, owners in site_holders.items() if len(owners) >= 2}
+    pairs = {pair for s in sh for pair in combinations(sorted(site_holders[s]), 2)}
+    n_pairs = len(observed_holders) * (len(observed_holders) - 1) // 2
+    worst = max(sole_site.values(), default=0)
+    worst_shared = max((sole_site[s] for s in sh), default=0)
+    # Count products losing ALL recorded sites at a single removal (multisite products survive).
+    if n_obs:
+        winner = max(site_holders, key=lambda s: sole_site[s])
+        assert worst == sum(bool(s) and set(s) <= {winner} for s in products.sites)
+    assert products.tag.nunique() == products.route.nunique() == 1
+    return dict(g=code, tag=products.tag.iloc[0], route=products.route.iloc[0],
+                h=n_holders,n=len(products),obs=n_obs,obs_h=len(observed_holders),
+                site=len(site_holders),shared=bool(sh),shared_sites=len(sh),shared_pairs=len(pairs),
+                observed_pairs=n_pairs,pair_fraction=len(pairs)/n_pairs if n_pairs else np.nan,
+                coverage=n_obs/len(products),max_full=worst if n_obs else np.nan,
+                loss=worst/n_obs if n_obs else np.nan,
+                max_full_shared=worst_shared if n_obs else np.nan)
+
+
+def classify(groups):
+    groups['band'] = pd.cut(groups.h,[0,1,2,4,9,np.inf],labels=['1','2','3–4','5–9','10+']).astype(str)
+    groups['coverage_band'] = np.select([groups.coverage==1,groups.coverage>.5],['100%','>50–<100%'],default='0–50%')
+    return groups
+
+
+def compare(data, by, flag, outcomes, name, mode):
+    """Average within-stratum differences using focal-group counts on common support."""
+    cells, eligible = [], []
+    for key, group in data.groupby(by,sort=True):
+        focal = group[flag].to_numpy(dtype=bool)
+        if not focal.any() or focal.all():
+            continue
+        key = key if isinstance(key,tuple) else (key,)
+        eligible.append((group,focal))
+        for outcome in outcomes:
+            vals = group[outcome].to_numpy(dtype=float)
+            cells.append(dict(mode=mode,comparison=name,metric=outcome,
+                              stratum=' / '.join(map(str,key)),n_focal=focal.sum(),n_ref=(~focal).sum(),
+                              focal=vals[focal].mean(),ref=vals[~focal].mean()))
+    summary=[]
+    for outcome in outcomes:
+        c=pd.DataFrame([r for r in cells if r['metric']==outcome])
+        if c.empty:
+            continue
+        weights=c.n_focal/c.n_focal.sum()
+        a=np.average(c.focal,weights=weights); b=np.average(c.ref,weights=weights)
+        result=dict(mode=mode,comparison=name,metric=outcome,
+                    eligible_focal=int(data[flag].sum()),eligible_ref=int((~data[flag]).sum()),
+                    strata=len(c),n_focal=c.n_focal.sum(),n_ref=c.n_ref.sum(),
+                    focal=a,ref=b,difference=a-b)
+        if name.startswith('report'):
+            # Conditional reference distribution only; no population-sampling CI is assumed.
+            rng=np.random.default_rng(20261118)
+            differences=np.zeros(REPEATS)
+            for weight,(group,mask) in zip(weights,eligible):
+                vals=group[outcome].to_numpy(dtype=float); k=mask.sum(); total=vals.sum()
+                for i in range(REPEATS):
+                    drawn=vals[rng.choice(len(vals),k,replace=False)].sum()
+                    differences[i]+=weight*(drawn/k-(total-drawn)/(len(vals)-k))
+            result.update(null025=np.quantile(differences,.025),null975=np.quantile(differences,.975),
+                          permutation_p=(1+sum(np.abs(differences)>=abs(a-b)-1e-12))/(REPEATS+1))
+        summary.append(result)
+    return cells,summary
 
 
 def compare_group_frames(frames, out):
@@ -75,9 +111,9 @@ def compare_group_frames(frames, out):
             ("report_band_coverage", ["route", "band", "coverage_band"], "report", ["shared", "loss", "pair_fraction"]),
             ("report_exact_coverage", ["route", "h", "coverage_band"], "report", ["shared", "loss", "pair_fraction"]),
         ]:
-            results, details = stratified(sample, keys, flag, outcomes, flag == "report")
-            estimates.extend(dict(mode=mode, comparison=comparison, **r) for r in results)
-            cells.extend(dict(mode=mode, comparison=comparison, **r) for r in details)
+            details, results = compare(sample, keys, flag, outcomes, comparison, mode)
+            estimates.extend(results)
+            cells.extend(details)
     all_results = pd.DataFrame(estimates)
     all_results.to_csv(out / "linked_contrasts.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(cells).to_csv(out / "linked_cells.csv", index=False, encoding="utf-8-sig")
@@ -94,54 +130,21 @@ def compare_group_frames(frames, out):
                                              encoding="utf-8")
 
 
-def describe_groups(network, mode):
-    """한 제조소만 제거했을 때 품목군 안에서 모든 관측 연결을 잃는 최대 품목 수를 계산한다."""
-    by_spec = defaultdict(list)
-    for row in network:
-        if mode == "부분일치 제외" and row["partial"]:
-            continue
-        by_spec[row["spec"]].append(row)
-    summaries = []
-    for spec, rows in sorted(by_spec.items()):
-        site_holders = defaultdict(set)
-        observed_holders = set()
-        sole = Counter()
-        n_obs = 0
-        for row in rows:
-            sites = json.loads(row["sites"])
-            if sites:
-                n_obs += 1
-                observed_holders.add(row["holder"])
-            for site in sites:
-                site_holders[site].add(row["holder"])
-            if len(sites) == 1:
-                sole[sites[0]] += 1
-        shared_sites = {s for s, owners in site_holders.items() if len(owners) >= 2}
-        shared_pairs = {pair for s in shared_sites for pair in combinations(sorted(site_holders[s]), 2)}
-        total_pairs = len(observed_holders) * (len(observed_holders) - 1) // 2
-        max_full = max(sole.values(), default=0)
-        # 최대 상실률의 분모는 이 품목군에서 제조소를 한 곳 이상 확인한 품목 수다.
-        summaries.append(dict(mode=mode, spec=spec, tag=rows[0]["tag"], route=rows[0]["route"],
-                              n=len(rows), h=len({r["holder"] for r in rows}), obs=n_obs,
-                              obs_h=len(observed_holders), shared=bool(shared_sites),
-                              max_full=max_full, loss=max_full / n_obs if n_obs else np.nan,
-                              max_full_shared=max((sole[s] for s in shared_sites), default=0),
-                              coverage=n_obs / len(rows),
-                              pair_fraction=len(shared_pairs) / total_pairs if total_pairs else np.nan))
-    groups = pd.DataFrame(summaries)
-    groups["band"] = pd.cut(groups.h, [0, 1, 2, 4, 9, np.inf], labels=["1", "2", "3–4", "5–9", "10+"]).astype(str)
-    groups["coverage_band"] = np.select([groups.coverage == 1, groups.coverage > .5],
-                                        ["100%", ">50–<100%"], default="0–50%")
-    return groups
-
-
 def main():
     network = pd.read_csv(OUT.parent / "preprocessing/linked_products.csv", dtype=str, keep_default_na=False)
     if network.empty or network.tag.eq("").any():
         raise ValueError("실험 4에는 공급보고 연결 집계표로 전처리한 연결·미연결 표지가 필요합니다.")
+    # 원본 함수의 품목·규격·허가업체 열 이름으로 읽는다.
+    network = network.rename(columns={"item": "i", "spec": "g", "holder": "h"})
+    network["sites"] = network["sites"].map(json.loads)
     network["partial"] = network.partial.eq("True")
-    rows = network.to_dict("records")
-    frames = [describe_groups(rows, mode) for mode in ("기본", "부분일치 제외")]
+    if not network.i.is_unique or network.h.eq("").any():
+        raise ValueError("품목코드와 허가업체 식별자를 확인하세요.")
+    frames = []
+    for mode, products in [("기본", network), ("부분일치 제외", network.loc[~network.partial])]:
+        groups = classify(pd.DataFrame(describe_group(code, rows) for code, rows in products.groupby("g")))
+        groups["mode"] = mode
+        frames.append(groups)
     OUT.mkdir(parents=True, exist_ok=True)
     compare_group_frames(frames, OUT)
 

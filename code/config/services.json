@@ -1,0 +1,167 @@
+{
+  "approval_list": {
+    "dataset_id": "15095677",
+    "endpoint": "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08",
+    "key_env": "MFDS_APPROVAL_KEY",
+    "allowed_params": [
+      "serviceKey",
+      "pageNo",
+      "numOfRows",
+      "type",
+      "induty",
+      "spclty_pblc",
+      "prdlst_Stdr_code",
+      "entp_name",
+      "prduct_prmisn_no",
+      "item_name",
+      "entp_seq",
+      "entp_no",
+      "edi_code",
+      "item_ingr_name",
+      "bizrno"
+    ],
+    "source_url": "https://www.data.go.kr/data/15095677/openapi.do",
+    "schema_verified_on": "2026-11-06",
+    "authenticated_response_verified": true,
+    "required_fields": [
+      "ITEM_SEQ",
+      "ENTP_NAME"
+    ],
+    "actual_response_verified_on": "2026-11-06"
+  },
+  "approval_detail": {
+    "dataset_id": "15095677",
+    "endpoint": "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08",
+    "key_env": "MFDS_APPROVAL_KEY",
+    "allowed_params": [
+      "serviceKey",
+      "pageNo",
+      "numOfRows",
+      "type",
+      "item_name",
+      "entp_name",
+      "item_permit_date",
+      "entp_no",
+      "bar_code",
+      "item_seq",
+      "start_change_date",
+      "end_change_date",
+      "edi_code",
+      "atc_code",
+      "bizrno",
+      "rare_drug_yn",
+      "main_item_ingr"
+    ],
+    "source_url": "https://www.data.go.kr/data/15095677/openapi.do",
+    "schema_verified_on": "2026-11-06",
+    "authenticated_response_verified": true,
+    "required_fields": [
+      "ITEM_SEQ",
+      "ENTP_NAME",
+      "CNSGN_MANUF"
+    ],
+    "actual_response_verified_on": "2026-11-06"
+  },
+  "ingredients": {
+    "dataset_id": "15095677",
+    "endpoint": "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtMcpnDtlInq08",
+    "key_env": "MFDS_APPROVAL_KEY",
+    "allowed_params": [
+      "serviceKey",
+      "pageNo",
+      "numOfRows",
+      "type",
+      "Entrps_prmisn_no",
+      "Entrps",
+      "Item_seq",
+      "Prduct",
+      "Bizrno"
+    ],
+    "source_url": "https://www.data.go.kr/data/15095677/openapi.do",
+    "schema_verified_on": "2026-11-06",
+    "authenticated_response_verified": true,
+    "required_fields": [
+      "ITEM_SEQ",
+      "MTRAL_NM"
+    ],
+    "actual_response_verified_on": "2026-11-06"
+  },
+  "bundle": {
+    "dataset_id": "15063908",
+    "endpoint": "https://apis.data.go.kr/1471000/DrbBundleInfoService02/getDrbBundleList02",
+    "key_env": "MFDS_BUNDLE_KEY",
+    "allowed_params": [
+      "serviceKey",
+      "pageNo",
+      "numOfRows",
+      "type",
+      "trustIndutyCode",
+      "trustItemName",
+      "trustMainingr",
+      "trustQntList",
+      "trustEntpName",
+      "trustManuf",
+      "trustItemPermitDate",
+      "trustHiraMainingrCode",
+      "trustHiraPrductCode",
+      "trustAtcCode",
+      "trustCancelName",
+      "cnsgnItemSeq",
+      "cnsgnItemName",
+      "cnsgnEntpName",
+      "cnsgnManuf",
+      "cnsgnItemPermitDate",
+      "cnsgnHiraPrductCode",
+      "cnsgnCancelName"
+    ],
+    "source_url": "https://www.data.go.kr/data/15063908/openapi.do",
+    "schema_verified_on": "2026-11-06",
+    "authenticated_response_verified": true,
+    "required_fields": [
+      "trustIndutyCode",
+      "cnsgnItemSeq",
+      "trustManuf",
+      "cnsgnManuf"
+    ],
+    "actual_response_verified_on": "2026-11-06"
+  },
+  "shortage": {
+    "dataset_id": "15056886",
+    "endpoint": "https://apis.data.go.kr/1471000/MdcinSuplyLackService03/getMdcinSuplyLackList01",
+    "key_env": "MFDS_SHORTAGE_KEY",
+    "allowed_params": [
+      "serviceKey",
+      "pageNo",
+      "numOfRows",
+      "type",
+      "entpName",
+      "itemName"
+    ],
+    "source_url": "https://www.data.go.kr/data/15056886/openapi.do",
+    "schema_verified_on": "2026-11-06",
+    "authenticated_response_verified": true,
+    "required_fields": [
+      "ITEM_SEQ",
+      "SHORT_SUPPLY_REPORT_SEQ"
+    ],
+    "actual_response_verified_on": "2026-11-06"
+  },
+  "production": {
+    "dataset_id": "15056880",
+    "endpoint": "https://apis.data.go.kr/1471000/MdcinPrdctnImportAcmsltService02/getMdcinPrdctnImportrstList02",
+    "key_env": "MFDS_PRODUCTION_KEY",
+    "allowed_params": [
+      "serviceKey",
+      "pageNo",
+      "numOfRows",
+      "type",
+      "result_part",
+      "date_year",
+      "item_name",
+      "entp_name"
+    ],
+    "source_url": "https://www.data.go.kr/data/15056880/openapi.do",
+    "schema_verified_on": "2026-11-06",
+    "authenticated_response_verified": false
+  }
+}

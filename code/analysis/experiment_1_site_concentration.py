@@ -11,7 +11,7 @@ OUT = ROOT / "data" / "results" / "01_site_concentration"
 
 
 def group_statistics(products, key, prefix):
-    """제조소를 확인한 품목으로 HHI를 계산하고 같은 군의 미기재 품목 수를 센다."""
+    """detail_analysis.py의 build와 missingness_sensitivity에서 사용한 제조소 HHI와 미기재 시나리오를 계산한다."""
     all_counts = Counter(row[key] for row in products if row[key])
     observed = defaultdict(list)
     for row in products:
