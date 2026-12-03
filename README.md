@@ -6,29 +6,30 @@
 
 ## 실행 방법
 
-연구 당시 수집 명령은 다음과 같다. 공공데이터포털에서 활용 승인받은 **일반 인증키(Decoding)**를 허가정보, 묶음의약품, 공급부족 순서로 입력한다. 같은 키로 세 서비스를 승인받았다면 같은 키를 세 번 입력하면 된다.
-
-```sh
-python code/collect_full_batch.py
-```
-
-당시 수집기는 각 조회 결과와 진행 상태를 `code/data/full_collection/`에 저장하고 서비스별 ZIP을 `code/exports/`에 만든다. 수집이 끊기면 같은 명령으로 이어서 받는다. [연구 당시 수집 코드](code/collect_full_batch.py)
-
-수집부터 표·그림까지 한 번에 실행하려면 Python 3.12에서 다음 명령을 사용한다. 이미 완료한 수집본이 있으면 그 자료를 읽고, 처음 실행하면 위 수집기를 호출한다.
+Python 3.12에서 다음 명령을 실행하면 2026년 11월 6일에 저장한 식약처 응답을 읽어 전처리부터 논문 표·그림 대조까지 실행한다. 수집본이 저장소에 포함되어 있어 인증키나 별도 ZIP이 필요 없다.
 
 ```sh
 python -m pip install -r requirements.txt
 python code/run_all.py
 ```
 
-새로 수집할 때는 `python code/run_all.py --refresh`를 실행한다. 입력창이 없는 환경에서는 `MFDS_APPROVAL_KEY`, `MFDS_BUNDLE_KEY`, `MFDS_SHORTAGE_KEY`를 설정한다. 전체실행에서는 세 서비스에 공통으로 승인된 `MFDS_SERVICE_KEY`도 사용할 수 있다. [전체실행 노트북](code/run_all.ipynb)
+현재 식약처 자료를 새로 받아 같은 분석을 실행하려면 다음 명령을 사용한다. 공공데이터포털에서 활용 승인받은 **일반 인증키(Decoding)**를 허가정보, 묶음의약품, 공급부족 순서로 입력한다. 같은 키로 세 서비스를 승인받았다면 세 번 모두 같은 키를 입력한다.
+
+```sh
+python code/run_all.py --refresh
+```
+
+입력창이 없는 환경에서는 `MFDS_APPROVAL_KEY`, `MFDS_BUNDLE_KEY`, `MFDS_SHORTAGE_KEY`를 설정한다. 세 서비스에 공통으로 승인된 키는 `MFDS_SERVICE_KEY` 하나로 지정할 수 있다. 노트북에서는 첫 코드 셀의 `start("auto")`를 `start("live")`로 바꾸면 새로 조회한다. [전체실행 노트북](code/run_all.ipynb)
+
+수집만 실행하거나 중단한 수집을 이어가려면 `python code/collect_full_batch.py`를 사용한다. 수집을 마친 뒤 `python code/run_all.py --use-collected`를 실행하면 방금 받은 자료로 분석한다. [연구 당시 수집 코드](code/collect_full_batch.py)
 
 ## 사용한 자료
 
 - 식약처 API 3종에서 받은 자료를 품목기준코드로 연결했다. [허가정보](https://www.data.go.kr/data/15095677/openapi.do) · [묶음의약품](https://www.data.go.kr/data/15063908/openapi.do) · [공급부족](https://www.data.go.kr/data/15056886/openapi.do)
 - 공급중단·부족 보고 884건을 다룬 실험에는 2026년 11월 1일 시행 약제 급여목록과 연구 당시의 보고 연결 판정·집계를 함께 사용했다. 두 엑셀은 저장소에 들어 있다. 부족 예상일 분석에는 별도로 식약처 공급부족 API에서 받은 보고를 사용했다. [급여목록과 연결 자료](data/raw/)
+- 11월 6일 보관본에는 허가목록 428쪽, 주성분 1,256쪽, 묶음의약품 163쪽, 공급부족 8쪽의 응답 원문이 있다. 허가상세는 첫 페이지의 응답 원문과 42,711개 품목의 응답 레코드가 남아 있다. 당시 나눈 허가상세 ZIP 9개에서는 `NB_DOC_DATA`와 `PN_DOC_DATA` 두 열이 제외됐다. [연구 당시 보관본](data/archive_2026-11-06/)
 
-전처리·결과표는 `data/results/`, 논문·발표 그림은 `visualization/`에 저장된다. API 자료는 조회일에 따라 달라진다. 논문에 기재된 수치를 대조하려면 11월 6일 보관본 `원자료_2026-11-06_API.zip`을 저장소 맨 위에 두고 `python code/run_all.py --verify-paper`를 실행한다.
+전처리·결과표는 `data/results/`, 논문·발표 그림은 `visualization/`에 저장된다. 보관본으로 실행하면 논문 수치를 자동으로 대조한다. 새로 조회한 자료는 조회일에 따라 값이 달라질 수 있다.
 
 ## 논문과 코드
 

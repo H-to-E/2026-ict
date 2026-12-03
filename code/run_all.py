@@ -1,4 +1,4 @@
-"""API 자료를 수집하거나 이전 수집본을 열어 전처리, 분석, 그림 생성을 실행한다."""
+"""연구 당시 보관한 식약처 자료 또는 새로 조회한 자료로 표와 그림을 만든다."""
 import argparse
 import getpass
 import json
@@ -9,8 +9,10 @@ import subprocess
 import sys
 import warnings
 
-from analysis.preprocessing.approvals import (COLLECTION_SERVICES, complete_collection,
-                                            complete_sources, prepare_paper_sources)
+from analysis.preprocessing.approvals import (
+    ARCHIVE, COLLECTION_SERVICES, complete_archive, complete_collection,
+    complete_sources, prepare_paper_sources,
+)
 
 CODE = Path(__file__).resolve().parent
 
@@ -40,8 +42,17 @@ def current_collection():
 
 
 def prepare_inputs(mode):
+    # 기본 실행에서는 식약처 API를 다시 호출하는 대신 2026년 11월 6일에 저장한 응답을 읽는다.
+    if mode in ("auto", "paper") and ARCHIVE.exists():
+        complete_archive(ARCHIVE, check_missing=True)
+        return ARCHIVE
     if mode == "paper":
         return prepare_paper_sources()
+    if mode == "collected":
+        collected = current_collection()
+        if collected is None:
+            raise ValueError("완료된 수집본이 없습니다. python code/collect_full_batch.py로 수집을 마치세요.")
+        return collected
     if mode == "auto":
         collected = current_collection()
         if collected is not None:
@@ -59,6 +70,7 @@ def prepare_inputs(mode):
     elif mode != "live":
         raise ValueError(f"알 수 없는 입력 선택: {mode}")
 
+    # --refresh는 보관본이 있어도 연구 당시 수집기로 API를 새로 호출한다.
     command = [sys.executable, str(CODE / "collect_full_batch.py")]
     if mode == "live":
         command.append("--new-run")
@@ -93,13 +105,14 @@ def start(mode="auto"):
 
 
 def is_paper_input(inputs):
-    return inputs in (CODE.parent / "data/raw", CODE.parent / "데이터/원자료")
+    return inputs in (ARCHIVE, CODE.parent / "data/raw", CODE.parent / "데이터/원자료")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--refresh", "--새수집", dest="mode", action="store_const", const="live", help="API를 다시 조회해 분석")
+    source.add_argument("--use-collected", dest="mode", action="store_const", const="collected", help="직접 수집을 완료한 자료로 분석")
     source.add_argument("--verify-paper", "--논문검증", dest="mode", action="store_const", const="paper", help="연구 당시 수집본으로 논문 수치 대조")
     parser.set_defaults(mode="auto")
     inputs = start(parser.parse_args().mode)
@@ -117,5 +130,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, EOFError) as exc:
+    except (ValueError, FileNotFoundError, EOFError) as exc:
         raise SystemExit(str(exc)) from None

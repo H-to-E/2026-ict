@@ -3,6 +3,7 @@
 import argparse
 import csv
 import gzip
+import hashlib
 import html
 import io
 import json
@@ -10,6 +11,7 @@ import lzma
 import os
 import re
 import shutil
+import sys
 from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -17,7 +19,11 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "code"))  # 이 파일을 단독 실행할 때도 원래 수집기의 응답 해석기를 사용한다.
+from src.api_clients.client import APIError, decode_payload
+
 DATA = ROOT / "data" / "raw"
+ARCHIVE = ROOT / "data" / "archive_2026-11-06"
 OUT = ROOT / "data" / "results" / "preprocessing"
 
 # 연구에서 읽는 열만 보존한다. 모든 식별자와 용량 문자열은 원문 그대로 읽는다.
@@ -47,6 +53,9 @@ COLLECTION_SERVICES = {
     "04_shortage_reports.csv": "shortage",
     "05_approval_detail_full.csv": "approval_detail",
 }
+DETAIL_PARTS = tuple(f"approval_detail_part_{part:03d}.zip" for part in range(1, 10))
+ARCHIVE_FILES = tuple(f"full_{service}.zip" for service in COLLECTION_SERVICES.values()
+                      if service != "approval_detail") + DETAIL_PARTS
 PRODUCT_COLUMNS = [
     "item_seq", "item_name", "holder_name", "holder_id", "active_code_key",
     "bundle_site_labels", "refined_group_key", "edi_code", "permit_date", "cancel_date",
@@ -64,6 +73,13 @@ def projection_path(filename, directory=None):
 def complete_collection(directory):
     return all((directory / service / "records.jsonl.gz").is_file()
                for service in COLLECTION_SERVICES.values())
+
+
+def complete_archive(directory, *, check_missing=False):
+    missing = [name for name in ARCHIVE_FILES if not (directory / name).is_file()]
+    if check_missing and missing and (directory == ARCHIVE or len(missing) < len(ARCHIVE_FILES)):
+        raise FileNotFoundError(f"보관 자료 {directory}에 누락된 ZIP: {', '.join(missing)}")
+    return not missing
 
 
 def complete_sources(directory):
@@ -121,21 +137,81 @@ def project_sources(raw_directory):
                     writer.writerows(reader)
 
 
+def archived_pages(archive, service):
+    manifest = json.loads(archive.read(f"{service}/manifest.json"))
+    count = 0
+    for number, page in enumerate(manifest["pages"], 1):
+        name = f"page_{number:06d}.response.gz"
+        if page["page"] != number or page["file"] != name:
+            raise ValueError(f"{service} 보관본의 {number}번째 페이지 순서가 다릅니다.")
+        raw = gzip.decompress(archive.read(f"{service}/{name}"))
+        if hashlib.sha256(raw).hexdigest() != page["sha256"]:
+            raise ValueError(f"{service}/{name}의 SHA-256이 수집 기록과 다릅니다.")
+        rows, total = decode_payload(raw)
+        if len(rows) != page["rows"] or total != manifest["totalCount"]:
+            raise ValueError(f"{service}/{name}의 행 수가 수집 기록과 다릅니다.")
+        count += len(rows)
+        yield from rows
+    if not manifest["complete"] or count != manifest["rows"] or count != manifest["totalCount"]:
+        raise ValueError(f"{service} 보관본의 전체 행 수 또는 수집 완료 기록이 다릅니다.")
+
+
+def archived_rows(directory, service):
+    # 새 API 호출 대신 연구 당시에 저장된 응답을 읽는다.
+    # 허가상세는 원 응답에서 사용 열을 보존한 당시의 분할 JSONL을 순서대로 읽는다.
+    names = DETAIL_PARTS if service == "approval_detail" else (f"full_{service}.zip",)
+    total = 0
+    for number, name in enumerate(names, 1):
+        try:
+            with ZipFile(directory / name) as archive:
+                if service != "approval_detail":
+                    yield from archived_pages(archive, service)
+                    return
+                if number == 1:
+                    manifest = json.loads(archive.read("source_manifest.json"))
+                info = json.loads(archive.read("upload_info.json"))
+                if info["part"] != number or info["source_file"] != "full_approval_detail.zip":
+                    raise ValueError(f"{name}의 원본 파일 또는 분할 번호가 다릅니다.")
+                count = 0
+                with archive.open("records.jsonl") as records:
+                    for line in records:
+                        row = json.loads(line)
+                        if not isinstance(row, dict):
+                            raise ValueError(f"{name}의 {count + 1}번째 행 형식이 다릅니다.")
+                        yield row
+                        count += 1
+                if count != info["rows"]:
+                    raise ValueError(f"{name}의 행 수가 분할 기록과 다릅니다.")
+                total += count
+        except (BadZipFile, EOFError, OSError, KeyError, ValueError, APIError) as exc:
+            raise ValueError(f"보관 자료 {name}을 읽을 수 없습니다. {exc}") from exc
+    if not manifest.get("complete") or total != manifest.get("rows") or total != manifest.get("totalCount"):
+        raise ValueError("허가상세 분할본의 전체 행 수 또는 수집 완료 기록이 다릅니다.")
+
+
 def source_rows(filename):
-    # 긴 허가 상세 문서와 CSV 내부의 줄바꿈을 보존한다.
-    directory = Path(os.environ.get("MFDS_INPUT_DIR", DATA))
-    records = directory / COLLECTION_SERVICES[filename] / "records.jsonl.gz"
+    directory = Path(os.environ.get("MFDS_INPUT_DIR", ARCHIVE if ARCHIVE.exists() else DATA))
+    service = COLLECTION_SERVICES[filename]
+    if complete_archive(directory, check_missing=True):
+        for row in archived_rows(directory, service):
+            yield project_row(row, filename)
+        return
+    records = directory / service / "records.jsonl.gz"
     if records.is_file():
         with gzip.open(records, "rt", encoding="utf-8") as stream:
             for line in stream:
-                row = json.loads(line)
-                yield {field: "" if row.get(field) is None else str(row[field])
-                       for field in SOURCE_COLUMNS[filename]}
+                yield project_row(json.loads(line), filename)
         return
+    # 긴 허가 상세 문서와 CSV 내부의 줄바꿈을 보존한다.
     path = projection_path(filename, directory)
     opener = lzma.open if path.suffix == ".xz" else gzip.open
     with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
         yield from csv.DictReader(stream)
+
+
+def project_row(row, filename):
+    return {field: "" if row.get(field) is None else str(row[field])
+            for field in SOURCE_COLUMNS[filename]}
 
 
 # detail_analysis.py의 성분 코드 해석과 경구 고형제 규격 판정.
@@ -291,10 +367,12 @@ def observed_sites(approvals):
 def main():
     selected = os.environ.get("MFDS_INPUT_DIR")
     if selected:
-        if not (complete_collection(Path(selected)) or complete_sources(Path(selected))):
+        directory = Path(selected)
+        if not (complete_archive(directory, check_missing=True)
+                or complete_collection(directory) or complete_sources(directory)):
             raise FileNotFoundError(f"선택한 수집 폴더에 API 표 5개가 모두 있어야 합니다: {selected}")
     else:
-        os.environ["MFDS_INPUT_DIR"] = str(prepare_paper_sources())
+        os.environ["MFDS_INPUT_DIR"] = str(ARCHIVE if ARCHIVE.exists() else prepare_paper_sources())
     csv.field_size_limit(16_000_000)
     OUT.mkdir(parents=True, exist_ok=True)
     approvals = {}
@@ -363,4 +441,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.project_from:
         project_sources(args.project_from)
+        os.environ.setdefault("MFDS_INPUT_DIR", str(DATA))
     print(json.dumps(main(), ensure_ascii=False, indent=2))
