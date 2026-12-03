@@ -3,11 +3,11 @@ import json
 from collections import Counter, defaultdict
 
 import numpy as np
-from 품목자료 import read_products, write_rows
+from products import read_products, write_rows
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "데이터" / "결과" / "01_제조소집중도"
+OUT = ROOT / "data" / "results" / "01_site_concentration"
 
 
 def group_statistics(products, key, prefix):
@@ -59,7 +59,7 @@ def group_statistics(products, key, prefix):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     products = read_products()
-    counts_path = OUT.parent / "전처리" / "stats.json"
+    counts_path = OUT.parent / "preprocessing" / "stats.json"
     codes, _ = group_statistics(products, "active_code_key", "active_code")
     groups, sensitivity = group_statistics(products, "refined_group_key", "oral_solid_refined")
     write_rows(OUT / "ingredient_groups.csv", codes)

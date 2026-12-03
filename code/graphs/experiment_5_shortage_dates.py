@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+from plot_style import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
                     GRAY, NAVY, AMBER, GRID, reporting_style, reporting_canvas, AXIS_SIZE, TICK)
 
 
@@ -89,7 +89,7 @@ def slide_histogram(data):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    folder = RESULTS / "05_부족예상일"
+    folder = RESULTS / "05_shortage_dates"
     rows = pd.read_csv(folder / "feature_means.csv")
     columns = ["shuffled_window_mean", "report_window_mean", "size_matched_factory_mean"]
     means = rows.loc[rows["scenario"] == "primary_30"].set_index("feature")[columns]

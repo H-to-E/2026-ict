@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import StrMethodFormatter
 
-from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+from plot_style import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
                     AMBER, GRAY, GRID, NAVY, RUST, TEAL, GREY, TICK, AXIS_SIZE, structure_style, structure_canvas)
 
 
@@ -132,7 +132,7 @@ def scenario_hhi(groups):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    source = RESULTS / "01_제조소집중도"
+    source = RESULTS / "01_site_concentration"
     groups = pd.read_csv(source / "ingredient_groups.csv")
     with plt.rc_context():
         configure_paper(korean_font())

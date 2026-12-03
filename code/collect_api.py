@@ -21,7 +21,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import warnings
 from xml.etree import ElementTree
 
-from 분석.전처리.허가자료 import SOURCE_COLUMNS, complete_sources, prepare_paper_sources
+from analysis.preprocessing.approvals import SOURCE_COLUMNS, complete_sources, prepare_paper_sources
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -228,7 +228,7 @@ def service_keys(selected):
 
 
 def collect_sources(selected, keys):
-    directory = ROOT / "데이터" / "새수집"
+    directory = ROOT / "data" / "collections"
     directory.mkdir(parents=True, exist_ok=True)
     # 선택한 표를 모두 받은 뒤 한 번에 공개해 중단되거나 섞인 스냅샷을 남기지 않는다.
     with tempfile.TemporaryDirectory(dir=directory) as temp:
@@ -248,11 +248,13 @@ def prepare_inputs(mode="auto"):
     if mode not in {"auto", "live", "paper"}:
         raise ValueError(f"알 수 없는 입력 선택: {mode}")
     if mode == "auto":
-        collected = ROOT / "데이터" / "새수집"
-        if collected.is_dir():
-            for folder in sorted(collected.iterdir(), reverse=True):
-                if re.fullmatch(r"\d{8}T\d{12}Z", folder.name) and complete_sources(folder):
-                    return folder
+        candidates = []
+        for directory in (ROOT / "data/collections", ROOT / "데이터/새수집"):
+            if directory.is_dir():
+                candidates.extend(directory.iterdir())
+        for folder in sorted(candidates, key=lambda path: path.name, reverse=True):
+            if re.fullmatch(r"\d{8}T\d{12}Z", folder.name) and complete_sources(folder):
+                return folder
     if mode != "live":
         paper = prepare_paper_sources(required=(mode == "paper"))
         if paper is not None:

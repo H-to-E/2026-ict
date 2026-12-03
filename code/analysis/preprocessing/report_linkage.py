@@ -9,8 +9,8 @@ import pandas as pd
 from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA = ROOT / "데이터/원자료"
-OUT = ROOT / "데이터/결과/전처리"
+DATA = ROOT / "data/raw"
+OUT = ROOT / "data/results/preprocessing"
 SOURCE = OUT / "products.csv"
 EDI_PATTERN = re.compile(r"(?<!\d)\d{9}(?!\d)")
 

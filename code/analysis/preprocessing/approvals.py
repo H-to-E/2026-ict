@@ -17,8 +17,8 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA = ROOT / "데이터" / "원자료"
-OUT = ROOT / "데이터" / "결과" / "전처리"
+DATA = ROOT / "data" / "raw"
+OUT = ROOT / "data" / "results" / "preprocessing"
 
 # 연구에서 읽는 열만 보존한다. 모든 식별자와 용량 문자열은 원문 그대로 읽는다.
 SOURCE_COLUMNS = {
@@ -70,8 +70,9 @@ def complete_sources(directory):
 
 def prepare_paper_sources(required=True):
     """기존 연구 당시의 다섯 표를 읽거나 보관한 ZIP에서 모두 복원한다."""
-    if complete_sources(DATA):
-        return DATA
+    for directory in (DATA, ROOT / "데이터/원자료"):
+        if complete_sources(directory):
+            return directory
     archive = ROOT / "원자료_2026-11-06_API.zip"
     if not archive.is_file():
         if required:
@@ -84,7 +85,7 @@ def prepare_paper_sources(required=True):
     try:
         with ZipFile(archive) as bundle, TemporaryDirectory(dir=DATA) as temp:
             for target in targets:
-                member = target.relative_to(ROOT).as_posix()
+                member = f"데이터/원자료/{target.name}"  # 기존 배포 ZIP 내부 경로
                 if bundle.namelist().count(member) != 1:
                     raise ValueError(f"{archive.name}에서 {member} 파일 한 개를 찾을 수 없습니다.")
                 with bundle.open(member) as source, (Path(temp) / target.name).open("wb") as dest:
@@ -234,7 +235,7 @@ def main():
         if not complete_sources(Path(selected)):
             raise FileNotFoundError(f"선택한 수집 폴더에 API 표 5개가 모두 있어야 합니다: {selected}")
     else:
-        prepare_paper_sources()
+        os.environ["MFDS_INPUT_DIR"] = str(prepare_paper_sources())
     csv.field_size_limit(16_000_000)
     OUT.mkdir(parents=True, exist_ok=True)
     approvals = {}

@@ -8,18 +8,18 @@ from pathlib import Path
 
 import pandas as pd
 
-from 전처리.허가자료 import projection_path
+from preprocessing.approvals import projection_path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "데이터/결과/06_월별제조소"
+OUTPUT = ROOT / "data/results/06_monthly_sites"
 SEED = 20261118
 
 
 def main():
     output = OUTPUT
     reports = pd.read_csv(projection_path("04_shortage_reports.csv"), dtype=str, keep_default_na=False)
-    registry = pd.read_csv(ROOT / "데이터/결과/전처리/products.csv", dtype=str, keep_default_na=False,
+    registry = pd.read_csv(ROOT / "data/results/preprocessing/products.csv", dtype=str, keep_default_na=False,
                            usecols=["item_seq", "bundle_site_labels"])
     # 당시 '775건 품목 매칭' 시트의 제조소 표기는 같은 품목기준코드의 등록 제조소와 일치한다.
     reports = reports.merge(registry, how="left", left_on="ITEM_SEQ", right_on="item_seq", validate="many_to_one")

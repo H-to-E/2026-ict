@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+from plot_style import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
                     AMBER, GRID, NAVY, reporting_style, reporting_canvas, AXIS_SIZE, TICK)
 
 
@@ -71,7 +71,7 @@ def slide_report_groups(data):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    data = pd.read_csv(RESULTS / "03_보고군구성" / "figure3.csv")
+    data = pd.read_csv(RESULTS / "03_report_groups" / "figure3.csv")
     with plt.rc_context():
         configure_paper(korean_font())
         report_groups(data)

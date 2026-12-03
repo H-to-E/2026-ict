@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+from plot_style import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
                     GRAY, NAVY, GRID, GREY, TEAL, TICK, structure_style, structure_canvas)
 
 
@@ -56,7 +56,7 @@ def slide_removal(data):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    data = pd.read_csv(RESULTS / "02_제조소제거" / "removals.csv")
+    data = pd.read_csv(RESULTS / "02_site_removal" / "removals.csv")
     with plt.rc_context():
         configure_paper(korean_font())
         removal(data)

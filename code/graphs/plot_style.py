@@ -7,8 +7,8 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
 ROOT = Path(__file__).resolve().parents[2]
-RESULTS = ROOT / "데이터" / "결과"
-OUT = ROOT / "시각화"
+RESULTS = ROOT / "data" / "results"
+OUT = ROOT / "visualization"
 NAVY = TEAL = "#215665"
 AMBER = RUST = "#AD552A"
 GRAY = GREY = "#849498"
@@ -28,7 +28,7 @@ def korean_font():
         except ValueError:
             continue
     # 한글 글꼴이 없는 환경에서는 이 연구 도판에 쓰이는 글자를 담은 글꼴을 등록한다.
-    folder = Path(__file__).resolve().parent / "글꼴"
+    folder = Path(__file__).resolve().parent / "fonts"
     for weight in ["Regular", "Bold"]:
         font_manager.fontManager.addfont(folder / f"ResearchFigureSans-{weight}.otf")
     return "Research Figure Sans"

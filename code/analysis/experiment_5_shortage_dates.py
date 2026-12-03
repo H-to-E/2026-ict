@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from 전처리.허가자료 import source_rows
+from preprocessing.approvals import source_rows
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "데이터" / "결과" / "05_부족예상일"
+OUT = ROOT / "data" / "results" / "05_shortage_dates"
 
 START, END = date(2023, 1, 1), date(2026, 11, 3)
 DAY = timedelta(days=1)
@@ -297,7 +297,7 @@ def run(network, reports, ingredients, out, seed=20261118, repeats=100):
 
 
 def main():
-    prepared = OUT.parent / "전처리"
+    prepared = OUT.parent / "preprocessing"
     products = pd.read_csv(prepared / "products.csv", dtype=str, keep_default_na=False,
                            usecols=["item_seq", "active_code_key"])
     network = pd.read_csv(prepared / "linked_products.csv", dtype=str, keep_default_na=False)

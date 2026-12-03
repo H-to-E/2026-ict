@@ -8,7 +8,7 @@ import pandas as pd
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "데이터" / "결과" / "04_최대상실률"
+OUT = ROOT / "data" / "results" / "04_max_loss"
 SEED = 20261118
 REPEATS = 20_000
 
@@ -136,7 +136,7 @@ def describe_groups(network, mode):
 
 
 def main():
-    network = pd.read_csv(OUT.parent / "전처리/linked_products.csv", dtype=str, keep_default_na=False)
+    network = pd.read_csv(OUT.parent / "preprocessing/linked_products.csv", dtype=str, keep_default_na=False)
     if network.empty or network.tag.eq("").any():
         raise ValueError("실험 4에는 공급보고 연결 집계표로 전처리한 연결·미연결 표지가 필요합니다.")
     network["partial"] = network.partial.eq("True")

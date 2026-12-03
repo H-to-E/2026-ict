@@ -2,11 +2,11 @@
 from openpyxl import load_workbook
 import pandas as pd
 
-from 전처리.공급보고자료 import review_path, workbook_rows
+from preprocessing.report_linkage import review_path, workbook_rows
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "데이터" / "결과" / "03_보고군구성"
+OUT = ROOT / "data" / "results" / "03_report_groups"
 
 
 def figure3(book):
