@@ -6,7 +6,6 @@ from 품목자료 import read_products, write_rows
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "데이터" / "입력"
 OUT = ROOT / "데이터" / "결과" / "02_제조소제거"
 SEED = 20261109
 REPETITIONS = 1000

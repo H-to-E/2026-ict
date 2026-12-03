@@ -1,12 +1,13 @@
 """품목군별 최대 상실률을 조건별로 비교하고 층 내 재배치 검정을 수행한다."""
 import json
+from collections import Counter, defaultdict
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "데이터" / "입력"
 OUT = ROOT / "데이터" / "결과" / "04_최대상실률"
 SEED = 20261118
 REPEATS = 20_000
@@ -93,12 +94,55 @@ def compare_group_frames(frames, out):
                                              encoding="utf-8")
 
 
+def describe_groups(network, mode):
+    """한 제조소만 제거했을 때 품목군 안에서 모든 관측 연결을 잃는 최대 품목 수를 계산한다."""
+    by_spec = defaultdict(list)
+    for row in network:
+        if mode == "부분일치 제외" and row["partial"]:
+            continue
+        by_spec[row["spec"]].append(row)
+    summaries = []
+    for spec, rows in sorted(by_spec.items()):
+        site_holders = defaultdict(set)
+        observed_holders = set()
+        sole = Counter()
+        n_obs = 0
+        for row in rows:
+            sites = json.loads(row["sites"])
+            if sites:
+                n_obs += 1
+                observed_holders.add(row["holder"])
+            for site in sites:
+                site_holders[site].add(row["holder"])
+            if len(sites) == 1:
+                sole[sites[0]] += 1
+        shared_sites = {s for s, owners in site_holders.items() if len(owners) >= 2}
+        shared_pairs = {pair for s in shared_sites for pair in combinations(sorted(site_holders[s]), 2)}
+        total_pairs = len(observed_holders) * (len(observed_holders) - 1) // 2
+        max_full = max(sole.values(), default=0)
+        # 최대 상실률의 분모는 이 품목군에서 제조소를 한 곳 이상 확인한 품목 수다.
+        summaries.append(dict(mode=mode, spec=spec, tag=rows[0]["tag"], route=rows[0]["route"],
+                              n=len(rows), h=len({r["holder"] for r in rows}), obs=n_obs,
+                              obs_h=len(observed_holders), shared=bool(shared_sites),
+                              max_full=max_full, loss=max_full / n_obs if n_obs else np.nan,
+                              max_full_shared=max((sole[s] for s in shared_sites), default=0),
+                              coverage=n_obs / len(rows),
+                              pair_fraction=len(shared_pairs) / total_pairs if total_pairs else np.nan))
+    groups = pd.DataFrame(summaries)
+    groups["band"] = pd.cut(groups.h, [0, 1, 2, 4, 9, np.inf], labels=["1", "2", "3–4", "5–9", "10+"]).astype(str)
+    groups["coverage_band"] = np.select([groups.coverage == 1, groups.coverage > .5],
+                                        ["100%", ">50–<100%"], default="0–50%")
+    return groups
+
+
 def main():
+    network = pd.read_csv(OUT.parent / "전처리/linked_products.csv", dtype=str, keep_default_na=False)
+    if network.empty or network.tag.eq("").any():
+        raise ValueError("실험 4에는 공급보고 연결 집계표로 전처리한 연결·미연결 표지가 필요합니다.")
+    network["partial"] = network.partial.eq("True")
+    rows = network.to_dict("records")
+    frames = [describe_groups(rows, mode) for mode in ("기본", "부분일치 제외")]
     OUT.mkdir(parents=True, exist_ok=True)
-    groups = pd.read_csv(DATA / "group_counts.csv", float_precision="round_trip")
-    # 분자와 분모에서 원래 연구 코드와 같은 정밀도로 최대 상실률을 복원한다.
-    groups["loss"] = groups.max_full.div(groups.obs.where(groups.obs > 0))
-    frames = [frame for _, frame in groups.groupby("mode", sort=False)]
     compare_group_frames(frames, OUT)
 
 

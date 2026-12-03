@@ -1,5 +1,4 @@
 """논문 이전 보충 실험. 보고일 기준 달력월과 월초 30일 구간의 제조소 공유를 재계산한다."""
-import argparse
 import itertools
 import json
 import math
@@ -15,10 +14,10 @@ OUTPUT = ROOT / "데이터/결과/06_월별제조소"
 SEED = 20261118
 
 
-def raw_analysis():
-    output = ROOT / "데이터/비공개결과/월별제조소"
-    reports = pd.read_csv(ROOT / "데이터/개별원자료/공급보고/shortage_reports.csv", dtype=str, keep_default_na=False)
-    registry = pd.read_csv(ROOT / "데이터/비공개결과/허가/products.csv", dtype=str, keep_default_na=False,
+def main():
+    output = OUTPUT
+    reports = pd.read_csv(ROOT / "데이터/원자료/04_shortage_reports.csv.gz", dtype=str, keep_default_na=False)
+    registry = pd.read_csv(ROOT / "데이터/결과/전처리/products.csv", dtype=str, keep_default_na=False,
                            usecols=["item_seq", "bundle_site_labels"])
     # 당시 '775건 품목 매칭' 시트의 제조소 표기는 같은 품목기준코드의 등록 제조소와 일치한다.
     reports = reports.merge(registry, how="left", left_on="ITEM_SEQ", right_on="item_seq", validate="many_to_one")
@@ -91,38 +90,5 @@ def save_summary(data, window_data, output=OUTPUT):
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
-def main():
-    counts = pd.read_csv(ROOT / "데이터/입력/month_counts.csv")
-    calendar = counts.loc[counts.window == "calendar"].set_index("month").sort_index()
-    windows = counts.loc[counts.window == "30_days"].set_index("month")
-    eligible = list(calendar.index[calendar.reports > 0])
-    sample = random.Random(SEED).sample(eligible, 40)
-    months = sample + [m for m in calendar.index if m not in sample]
-    monthly, rolling = [], []
-    for i, month in enumerate(months, 1):
-        r = calendar.loc[month]
-        known_pairs = math.comb(r.known, 2)
-        monthly.append({"보고 연월": month, "추첨 순서": i if i <= len(sample) else None,
-                        "보고 건수": r.reports, "고유 품목": r.products, "제조소 확인 품목": r.known,
-                        "모든 품목쌍": math.comb(r.products, 2), "제조소 확인 쌍": known_pairs,
-                        "제조소 일치 쌍": r.matching_pairs,
-                        "월별 일치율": r.matching_pairs / known_pairs if known_pairs else None,
-                        "계산 상태": "계산 가능" if known_pairs else ("제조소 확인 2품목 미만" if r.reports else "보고 없음")})
-        if i <= len(sample):
-            w = windows.loc[month]
-            start = pd.Period(month, freq="M").start_time
-            rolling.append({"구간": i, "시작일": start.date(), "종료일": (start + pd.Timedelta(days=29)).date(),
-                            "보고 건수": w.reports, "전체 품목": w.products, "제조소 확인 품목": w.known,
-                            "관측 제조소": w.known_sites, "공유 제조소": w.shared_sites,
-                            "제조소 공유 품목": w.shared_products,
-                            "제조소 공유 관측률": w.shared_sites / w.known_sites if w.known_sites else None})
-    save_summary(pd.DataFrame(monthly), pd.DataFrame(rolling))
-
-
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", action="store_true", help="개별 보고에서 다시 집계")
-    if parser.parse_args().raw:
-        raw_analysis()
-    else:
-        main()
+    main()

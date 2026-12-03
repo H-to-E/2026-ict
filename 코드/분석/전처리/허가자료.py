@@ -8,28 +8,34 @@ import io
 import json
 import lzma
 import re
+import shutil
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA = ROOT / "데이터" / "개별원자료" / "허가"
-OUT = ROOT / "데이터" / "비공개결과" / "허가"
+DATA = ROOT / "데이터" / "원자료"
+OUT = ROOT / "데이터" / "결과" / "전처리"
 
 # 연구에서 읽는 열만 보존한다. 모든 식별자와 용량 문자열은 원문 그대로 읽는다.
 SOURCE_COLUMNS = {
     "01_approval_list.csv": (
         "ITEM_SEQ", "ITEM_NAME", "ENTP_NAME", "ENTP_SEQ", "CANCEL_NAME",
-        "ITEM_PERMIT_DATE", "CANCEL_DATE", "EDI_CODE",
+        "ITEM_PERMIT_DATE", "CANCEL_DATE", "EDI_CODE", "ITEM_INGR_NAME",
     ),
     "02_ingredients.csv": ("ITEM_SEQ", "MTRAL_CODE", "MTRAL_NM", "QNT", "INGD_UNIT_CD"),
     "03_manufacturing_bundle.csv": (
         "trustIndutyCode", "trustItemName", "trustEntpName", "trustManuf", "trustCancelName",
         "cnsgnItemSeq", "cnsgnItemName", "cnsgnEntpName", "cnsgnManuf", "cnsgnCancelName",
     ),
+    "04_shortage_reports.csv": (
+        "SHORT_SUPPLY_REPORT_SEQ", "ENTP_SEQ", "ITEM_SEQ", "ITEM_NAME", "SHORT_SUPPLY_EXPT_DATE", "REPORT_DATE",
+    ),
     "05_approval_detail_full.csv": (
-        "ITEM_SEQ", "ITEM_NAME", "CANCEL_NAME", "MAKE_MATERIAL_FLAG", "MAIN_ITEM_INGR",
-        "MATERIAL_NAME", "CHART", "UD_DOC_DATA",
+        "ITEM_SEQ", "ITEM_NAME", "ENTP_NAME", "EDI_CODE", "CANCEL_NAME", "MAKE_MATERIAL_FLAG",
+        "MAIN_ITEM_INGR", "MATERIAL_NAME", "CHART", "UD_DOC_DATA", "CNSGN_MANUF",
     ),
 }
 UNIT_TO_MG = {
@@ -55,8 +61,36 @@ def projection_path(filename):
     return DATA / (filename + suffix)
 
 
+def prepare_sources():
+    """원래 수집본 ZIP에서 데이터 폴더에 빠진 API 파일을 꺼낸다."""
+    missing = [projection_path(name) for name in SOURCE_COLUMNS if not projection_path(name).is_file()]
+    if not missing:
+        return
+    archive = ROOT / "원자료_2026-11-06_API.zip"
+    if not archive.is_file():
+        names = ", ".join(path.name for path in missing)
+        raise FileNotFoundError(
+            f"데이터/원자료에 {names} 파일이 필요합니다. {archive.name}을 저장소 맨 위에 놓고 다시 실행하세요."
+        )
+
+    DATA.mkdir(parents=True, exist_ok=True)
+    # 다섯 개의 고정 경로만 사용한다. 필요한 파일을 모두 읽은 후에 목적지로 옮긴다.
+    try:
+        with ZipFile(archive) as bundle, TemporaryDirectory(dir=DATA) as temp:
+            for target in missing:
+                member = target.relative_to(ROOT).as_posix()
+                if bundle.namelist().count(member) != 1:
+                    raise ValueError(f"{archive.name}에서 {member} 파일 한 개를 찾을 수 없습니다.")
+                with bundle.open(member) as source, (Path(temp) / target.name).open("wb") as dest:
+                    shutil.copyfileobj(source, dest)
+            for target in missing:
+                (Path(temp) / target.name).replace(target)
+    except BadZipFile as exc:
+        raise ValueError(f"{archive.name}이 손상되었습니다. 수집본 ZIP을 다시 확인하세요.") from exc
+
+
 def project_sources(raw_directory):
-    """선택 실행. 같은 스냅샷의 원 CSV 네 개에서 배포용 열 투영본을 다시 만든다."""
+    """선택 실행. 같은 스냅샷의 원 CSV 다섯 개에서 배포용 사용 열의 압축본을 다시 만든다."""
     csv.field_size_limit(16_000_000)
     DATA.mkdir(parents=True, exist_ok=True)
     for filename, columns in SOURCE_COLUMNS.items():
@@ -81,7 +115,7 @@ def source_rows(filename):
     # 긴 허가 상세 문서와 CSV 내부의 줄바꿈을 보존한다.
     path = projection_path(filename)
     opener = lzma.open if path.suffix == ".xz" else gzip.open
-    with opener(path, "rt", encoding="utf-8", newline="") as stream:
+    with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
         yield from csv.DictReader(stream)
 
 
@@ -188,6 +222,7 @@ def observed_sites(approvals):
 
 
 def main():
+    prepare_sources()
     csv.field_size_limit(16_000_000)
     OUT.mkdir(parents=True, exist_ok=True)
     approvals = {}
@@ -251,7 +286,7 @@ def main():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project-from", type=Path, help="같은 수집본의 원 CSV 4개가 있는 폴더")
+    parser.add_argument("--project-from", type=Path, help="같은 수집본의 원 CSV 5개가 있는 폴더")
     args = parser.parse_args()
     if args.project_from:
         project_sources(args.project_from)

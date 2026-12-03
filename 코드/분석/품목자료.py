@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def read_products():
-    path = ROOT / "데이터" / "입력" / "registry_links.csv"
+    path = ROOT / "데이터" / "결과" / "전처리" / "products.csv"
     with path.open(encoding="utf-8-sig", newline="") as stream:
         products = list(csv.DictReader(stream))
     for row in products:

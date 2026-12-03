@@ -7,7 +7,6 @@ from 품목자료 import read_products, write_rows
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "데이터" / "입력"
 OUT = ROOT / "데이터" / "결과" / "01_제조소집중도"
 
 
@@ -60,7 +59,7 @@ def group_statistics(products, key, prefix):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     products = read_products()
-    counts_path = DATA / "selection_counts.json"
+    counts_path = OUT.parent / "전처리" / "stats.json"
     codes, _ = group_statistics(products, "active_code_key", "active_code")
     groups, sensitivity = group_statistics(products, "refined_group_key", "oral_solid_refined")
     write_rows(OUT / "ingredient_groups.csv", codes)
