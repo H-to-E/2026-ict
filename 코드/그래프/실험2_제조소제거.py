@@ -24,8 +24,9 @@ def removal(data):
     ax.set_xticks(x, rows.k.astype(str))
     ax.set_xlabel("제거한 등록 제조소 수(곳)")
     ax.set_ylabel("모든 연결을 잃은 품목 수(개)", fontsize=7.7)
-    ax.set_yticks([0, 200, 400, 600, 800])
-    ax.set_ylim(0, 950)
+    upper = max(950, rows[["targeted", "random_mean"]].max().max() * 1.15)
+    ax.set_yticks(np.arange(0, upper, 200))
+    ax.set_ylim(0, upper)
     ax.grid(axis="y", color=GRID, lw=.45)
     ax.legend(loc="lower center", bbox_to_anchor=(.50, 1.0), ncol=2,
               frameon=False, fontsize=7.3, handlelength=1, columnspacing=.8)
@@ -34,7 +35,6 @@ def removal(data):
 
 def slide_removal(data):
     d = data.loc[data["metric"] == "products_full"].sort_values("k")
-    assert d.k.tolist() == [1,7,13] and d.targeted.tolist() == [120,513,808]
     fig, ax = structure_canvas("s07_removal", 63, 12, 48, 39)
     x = np.arange(len(d))
     for offset, color, values, label, fmt in [
@@ -45,8 +45,9 @@ def slide_removal(data):
     ax.set_xticks(x, d.k.astype(str))
     ax.set_xlabel("제거한 등록 제조소 수(곳)")
     ax.set_ylabel("모든 연결을 잃은 품목 수(개)")
-    ax.set_yticks([0,200,400,600,800])
-    ax.set_ylim(0,950)
+    upper = max(950, d[["targeted", "random_mean"]].max().max() * 1.15)
+    ax.set_yticks(np.arange(0, upper, 200))
+    ax.set_ylim(0, upper)
     ax.grid(axis="y", color=GRID, linewidth=.65)
     ax.legend(loc="lower center", bbox_to_anchor=(.50,1.03), ncol=2, frameon=False,
               handlelength=1.05, columnspacing=1.15, handletextpad=.48, borderaxespad=0)

@@ -22,6 +22,8 @@ def patterns(means):
         ax.set_title(title, loc="left", fontsize=8.4, pad=4, fontweight="normal")
         ax.set_xticks(range(3), categories, fontsize=7.5)
         ax.set_yticks(ticks)
+        if values.max() > upper * .92:
+            upper = values.max() * 1.10
         ax.set_ylim(0, upper)
         ax.tick_params(length=0, pad=2)
         ax.grid(axis="y", color=GRID, lw=.5)
@@ -46,6 +48,7 @@ def slide_group_metrics(table):
         fig.subplots_adjust(left=.111, right=.98, bottom=.185, top=.835)
         bars = ax.bar(labels, values, width=.51, color=[GRAY, AMBER, NAVY])
         ax.set_title(title, loc="left", fontsize=AXIS_SIZE, pad=6)
+        upper = max(upper, values.max() * 1.08)
         ax.set(ylim=(0, upper), yticks=ticks)
         ax.tick_params(length=0, pad=6)
         ax.spines["left"].set_visible(False)
@@ -63,13 +66,16 @@ def slide_histogram(data):
     width = .005
     lower = np.floor(min(scores.min(), observed) / width) * width
     upper = np.ceil(max(scores.max(), observed) / width) * width
+    if lower == upper:
+        upper += width
     bins = np.linspace(lower, upper, round((upper-lower)/width)+1)
     fig, ax = reporting_canvas((8572320, 3551040))
     fig.subplots_adjust(left=.10, right=.955, bottom=.213, top=.854)
     counts, _, _ = ax.hist(scores, bins=bins, color=GRAY, edgecolor="white", linewidth=.75)
     maximum = np.ceil((counts.max()+1)/5)*5
+    ticks = np.arange(np.ceil(lower * 100), np.floor((upper + width) * 100) + 1) / 100
     ax.set(ylim=(0,maximum), xlim=(lower-width*.5,upper+width),
-           yticks=np.arange(0,maximum+1,5), xticks=np.arange(.74,.815,.01),
+           yticks=np.arange(0,maximum+1,5), xticks=ticks,
            xlabel="제조소 제거군과의 구성 유사도", ylabel="날짜 재배치 횟수")
     ax.tick_params(length=3)
     ax.axvline(average, color=NAVY, ls="--", lw=1.6)

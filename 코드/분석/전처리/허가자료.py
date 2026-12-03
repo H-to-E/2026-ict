@@ -7,6 +7,7 @@ import html
 import io
 import json
 import lzma
+import os
 import re
 import shutil
 from collections import Counter, defaultdict
@@ -55,38 +56,44 @@ PRODUCT_COLUMNS = [
 ]
 
 
-def projection_path(filename):
+def projection_path(filename, directory=None):
     # 긴 용법용량 문서가 있는 허가상세 표는 XZ로 압축해 개별 파일 크기를 줄인다.
     suffix = ".xz" if filename == "05_approval_detail_full.csv" else ".gz"
-    return DATA / (filename + suffix)
+    if directory is None:
+        directory = Path(os.environ.get("MFDS_INPUT_DIR", DATA))
+    return directory / (filename + suffix)
 
 
-def prepare_sources():
-    """원래 수집본 ZIP에서 데이터 폴더에 빠진 API 파일을 꺼낸다."""
-    missing = [projection_path(name) for name in SOURCE_COLUMNS if not projection_path(name).is_file()]
-    if not missing:
-        return
+def complete_sources(directory):
+    return all(projection_path(name, directory).is_file() for name in SOURCE_COLUMNS)
+
+
+def prepare_paper_sources(required=True):
+    """기존 연구 당시의 다섯 표를 읽거나 보관한 ZIP에서 모두 복원한다."""
+    if complete_sources(DATA):
+        return DATA
     archive = ROOT / "원자료_2026-11-06_API.zip"
     if not archive.is_file():
-        names = ", ".join(path.name for path in missing)
-        raise FileNotFoundError(
-            f"데이터/원자료에 {names} 파일이 필요합니다. {archive.name}을 저장소 맨 위에 놓고 다시 실행하세요."
-        )
-
+        if required:
+            raise FileNotFoundError(f"논문 수치를 대조하려면 연구 당시의 표 5개 또는 {archive.name}이 필요합니다.")
+        return None
+    targets = [projection_path(name, DATA) for name in SOURCE_COLUMNS]
+    targets.sort(key=lambda path: not path.exists())
     DATA.mkdir(parents=True, exist_ok=True)
-    # 다섯 개의 고정 경로만 사용한다. 필요한 파일을 모두 읽은 후에 목적지로 옮긴다.
+    # 기존의 일부 파일과 버전이 섞이지 않도록 같은 ZIP의 다섯 표를 함께 꺼낸다.
     try:
         with ZipFile(archive) as bundle, TemporaryDirectory(dir=DATA) as temp:
-            for target in missing:
+            for target in targets:
                 member = target.relative_to(ROOT).as_posix()
                 if bundle.namelist().count(member) != 1:
                     raise ValueError(f"{archive.name}에서 {member} 파일 한 개를 찾을 수 없습니다.")
                 with bundle.open(member) as source, (Path(temp) / target.name).open("wb") as dest:
                     shutil.copyfileobj(source, dest)
-            for target in missing:
+            for target in targets:
                 (Path(temp) / target.name).replace(target)
     except BadZipFile as exc:
         raise ValueError(f"{archive.name}이 손상되었습니다. 수집본 ZIP을 다시 확인하세요.") from exc
+    return DATA
 
 
 def project_sources(raw_directory):
@@ -99,7 +106,7 @@ def project_sources(raw_directory):
             missing = set(columns).difference(reader.fieldnames or [])
             if missing:
                 raise ValueError(f"{filename} 누락 열 {sorted(missing)}")
-            path = projection_path(filename)
+            path = projection_path(filename, DATA)
             if path.suffix == ".xz":
                 output = lzma.open(path, "wb", preset=3)
             else:
@@ -222,7 +229,12 @@ def observed_sites(approvals):
 
 
 def main():
-    prepare_sources()
+    selected = os.environ.get("MFDS_INPUT_DIR")
+    if selected:
+        if not complete_sources(Path(selected)):
+            raise FileNotFoundError(f"선택한 수집 폴더에 API 표 5개가 모두 있어야 합니다: {selected}")
+    else:
+        prepare_paper_sources()
     csv.field_size_limit(16_000_000)
     OUT.mkdir(parents=True, exist_ok=True)
     approvals = {}

@@ -1,6 +1,5 @@
 """최초 부족 예상일의 30일 구간과 단일 제조소 품목군의 크기를 맞춰 비교한다."""
 import csv
-import gzip
 import json
 import math
 import random
@@ -12,8 +11,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from 전처리.허가자료 import source_rows
+
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "데이터" / "원자료"
 OUT = ROOT / "데이터" / "결과" / "05_부족예상일"
 
 START, END = date(2023, 1, 1), date(2026, 11, 3)
@@ -301,8 +301,7 @@ def main():
     products = pd.read_csv(prepared / "products.csv", dtype=str, keep_default_na=False,
                            usecols=["item_seq", "active_code_key"])
     network = pd.read_csv(prepared / "linked_products.csv", dtype=str, keep_default_na=False)
-    with gzip.open(DATA / "04_shortage_reports.csv.gz", "rt", encoding="utf-8-sig", newline="") as f:
-        reports = list(csv.DictReader(f))
+    reports = list(source_rows("04_shortage_reports.csv"))
 
     ingredients = dict(zip(products.item_seq, products.active_code_key))
     run(network.to_dict("records"), reports, ingredients, OUT)

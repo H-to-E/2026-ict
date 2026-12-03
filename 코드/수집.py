@@ -21,7 +21,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import warnings
 from xml.etree import ElementTree
 
-from 분석.전처리.허가자료 import SOURCE_COLUMNS
+from 분석.전처리.허가자료 import SOURCE_COLUMNS, complete_sources, prepare_paper_sources
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,26 +60,26 @@ def normalize_key(value):
     return key
 
 
-def read_key(service):
-    variable = SERVICES[service][1]
-    key = os.getenv(variable) or os.getenv("MFDS_SERVICE_KEY")
-    if key:
-        return normalize_key(key)
-    prompt = f"{variable} 인증키 (입력 숨김): "
-    # Jupyter 커널의 password=True 입력과 터미널의 getpass만 사용한다.
+def prompt_key(prompt, variable):
     shell = getattr(builtins, "get_ipython", lambda: None)()
     kernel = getattr(shell, "kernel", None)
     if getattr(kernel, "_allow_stdin", False) and callable(getattr(kernel, "getpass", None)):
-        return normalize_key(kernel.getpass(prompt))
+        return kernel.getpass(prompt).strip()
     if not sys.stdin.isatty():
-        raise CollectionError(f"{variable} 또는 MFDS_SERVICE_KEY를 환경변수에 설정하세요.")
+        raise CollectionError(f"공공데이터포털 인증키를 {variable} 환경변수에 설정하세요.")
     try:
-        # 터미널이 입력 감추기를 지원하지 않으면 입력을 받지 않는다.
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            key = getpass.getpass(prompt)
+            return getpass.getpass(prompt).strip()
     except (getpass.GetPassWarning, EOFError, OSError):
         raise CollectionError(f"숨김 입력을 사용할 수 없습니다. {variable}를 설정하세요.") from None
+
+
+def read_key(service):
+    variable = SERVICES[service][1]
+    key = os.getenv(variable) or os.getenv("MFDS_SERVICE_KEY")
+    if not key:
+        key = prompt_key(f"{variable} 인증키 (입력 숨김): ", variable)
     return normalize_key(key)
 
 
@@ -213,23 +213,21 @@ def collect_table(service, key, destination, page_size=100):
             time.sleep(0.35)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--service", choices=SERVICES, help="한 조회 기능만 실행")
-    parser.add_argument("--check", "--확인", action="store_true", help="첫 페이지 한 건으로 인증과 응답 형식 확인")
-    args = parser.parse_args()
-    selected = [args.service] if args.service else list(SERVICES)
-    keys = {}
-    for service in selected:
-        variable = SERVICES[service][1]
-        if variable not in keys:
-            keys[variable] = read_key(service)
-    if args.check:
-        for service in selected:
-            rows, total = get_page(service, keys[SERVICES[service][1]], page_size=1)
-            print(f"{service}: 인증 성공, 조회 {len(rows)}행 / 전체 {total:,}행")
-        return
+def service_keys(selected):
+    variables = dict.fromkeys(SERVICES[service][1] for service in selected)
+    common = os.getenv("MFDS_SERVICE_KEY")
+    missing = [variable for variable in variables if not os.getenv(variable)]
+    if not common and len(missing) > 1:
+        common = prompt_key("공공데이터포털 공통 인증키 (서비스별로 입력하려면 Enter): ", "MFDS_SERVICE_KEY")
+    for variable in variables:
+        key = os.getenv(variable) or common
+        if not key:
+            key = prompt_key(f"{variable} 인증키 (입력 숨김): ", variable)
+        variables[variable] = normalize_key(key)
+    return {service: variables[SERVICES[service][1]] for service in selected}
 
+
+def collect_sources(selected, keys):
     directory = ROOT / "데이터" / "새수집"
     directory.mkdir(parents=True, exist_ok=True)
     # 선택한 표를 모두 받은 뒤 한 번에 공개해 중단되거나 섞인 스냅샷을 남기지 않는다.
@@ -237,11 +235,45 @@ def main():
         staging = Path(temp) / "snapshot"
         staging.mkdir()
         for service in selected:
-            count = collect_table(service, keys[SERVICES[service][1]], staging)
+            count = collect_table(service, keys[service], staging)
             print(f"{service}: {count:,}행")
         target = directory / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         staging.rename(target)
     print(f"저장 위치: {target.relative_to(ROOT)}")
+    return target
+
+
+def prepare_inputs(mode="auto"):
+    """다섯 API 표가 모두 들어 있는 한 수집 폴더를 반환한다."""
+    if mode not in {"auto", "live", "paper"}:
+        raise ValueError(f"알 수 없는 입력 선택: {mode}")
+    if mode == "auto":
+        collected = ROOT / "데이터" / "새수집"
+        if collected.is_dir():
+            for folder in sorted(collected.iterdir(), reverse=True):
+                if re.fullmatch(r"\d{8}T\d{12}Z", folder.name) and complete_sources(folder):
+                    return folder
+    if mode != "live":
+        paper = prepare_paper_sources(required=(mode == "paper"))
+        if paper is not None:
+            return paper
+    selected = list(SERVICES)
+    return collect_sources(selected, service_keys(selected))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--service", choices=SERVICES, help="한 조회 기능만 실행")
+    parser.add_argument("--check", "--확인", action="store_true", help="첫 페이지 한 건으로 인증과 응답 형식 확인")
+    args = parser.parse_args()
+    selected = [args.service] if args.service else list(SERVICES)
+    keys = service_keys(selected)
+    if args.check:
+        for service in selected:
+            rows, total = get_page(service, keys[service], page_size=1)
+            print(f"{service}: 인증 성공, 조회 {len(rows)}행 / 전체 {total:,}행")
+    else:
+        collect_sources(selected, keys)
 
 
 if __name__ == "__main__":

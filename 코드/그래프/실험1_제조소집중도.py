@@ -8,6 +8,14 @@ from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, sa
                     AMBER, GRAY, GRID, NAVY, RUST, TEAL, GREY, TICK, AXIS_SIZE, structure_style, structure_canvas)
 
 
+def scatter_limits(groups):
+    x_max = max(126, groups.holders.max() * 1.08)
+    y_max = max(36, groups.site_labels.max() * 1.08)
+    xticks = 2 ** np.arange(int(np.log2(x_max)) + 1)
+    yticks = 2 ** np.arange(int(np.log2(y_max)) + 1)
+    return x_max, y_max, xticks, yticks
+
+
 def holders_sites(groups):
     # 같은 좌표에 해당하는 성분군 수를 세 구간으로 나누어 점 크기로 표시한다.
     counts = groups.groupby(["holders", "site_labels"]).size().rename("n").reset_index()
@@ -21,11 +29,11 @@ def holders_sites(groups):
                    alpha=.8, edgecolors="white", linewidth=.2, label=label)
     ax.set_xscale("log", base=2)
     ax.set_yscale("log", base=2)
-    ax.plot([1, 32], [1, 32], ls="--", lw=.65, c=GRAY, zorder=0)
-    ax.set_xlim(.80, 126)
-    ax.set_ylim(.72, 36)
-    xticks = [1, 2, 4, 8, 16, 32, 64]
-    yticks = [1, 2, 4, 8, 16, 32]
+    x_max, y_max, xticks, yticks = scatter_limits(groups)
+    diagonal = [1, min(xticks[-1], yticks[-1])]
+    ax.plot(diagonal, diagonal, ls="--", lw=.65, c=GRAY, zorder=0)
+    ax.set_xlim(.80, x_max)
+    ax.set_ylim(.72, y_max)
     ax.set_xticks(xticks, [str(x) for x in xticks])
     ax.set_yticks(yticks, [str(y) for y in yticks])
     ax.minorticks_off()
@@ -40,7 +48,6 @@ def holders_sites(groups):
 
 def slide_scatter(groups):
     counts = groups.groupby(["holders", "site_labels"]).size().rename("n").reset_index()
-    assert len(groups) == 1149
     fig, ax = structure_canvas("s04_scatter", 51, 9, 44, 46)
     for lo, hi, area, label in [(1,1,18,"1"), (2,9,50,"2–9"), (10,np.inf,117,"10 이상")]:
         part = counts[counts.n.between(lo, hi)]
@@ -49,9 +56,10 @@ def slide_scatter(groups):
                    alpha=.8, edgecolors="white", linewidths=.3, label=label)
     ax.set_xscale("log", base=2)
     ax.set_yscale("log", base=2)
-    ax.plot([1,32],[1,32], ls="--", lw=.85, color=GREY, zorder=0)
-    ax.set(xlim=(.80,126), ylim=(.72,36), xlabel="허가업체 수(곳)", ylabel="등록 제조소 수(곳)")
-    xticks, yticks = [1,2,4,8,16,32,64], [1,2,4,8,16,32]
+    x_max, y_max, xticks, yticks = scatter_limits(groups)
+    diagonal = [1, min(xticks[-1], yticks[-1])]
+    ax.plot(diagonal, diagonal, ls="--", lw=.85, color=GREY, zorder=0)
+    ax.set(xlim=(.80,x_max), ylim=(.72,y_max), xlabel="허가업체 수(곳)", ylabel="등록 제조소 수(곳)")
     ax.set_xticks(xticks, map(str,xticks))
     ax.set_yticks(yticks, map(str,yticks))
     ax.minorticks_off()
@@ -65,7 +73,6 @@ def slide_scatter(groups):
 
 def slide_selection(stages):
     counts = stages["남은 품목"]
-    assert counts.tolist() == [31205,4102,2145]
     fig, ax = structure_canvas("s05_selection", 88, 9, 39, 4)
     bars = ax.barh(stages["선정 단계"], counts, height=.53, color=[GREY,GREY,TEAL])
     ax.invert_yaxis()
@@ -87,7 +94,6 @@ def observed_hhi(groups):
     median_rank = (len(ordered)+1)/2
     single = int(np.count_nonzero(ordered==1))
     n = len(ordered)
-    assert n == 285 and single == 136 and round(median,4) == .7025
     fig, ax = structure_canvas("s05_hhi", 63, 14, 42, 6)
     ax.step(ranks, ordered, where="post", color=TEAL, linewidth=1.8)
     ax.scatter(median_rank, median, s=30, color=RUST, zorder=3)
@@ -111,7 +117,6 @@ def observed_hhi(groups):
 def scenario_hhi(groups):
     medians = groups[["observed_hhi", "each_missing_product_new_distinct_site_hhi",
                       "all_missing_products_largest_observed_site_hhi"]].median()
-    assert medians.round(4).tolist() == [.7025,.28,.8347]
     labels = ["제조소 기재 품목만", "미기재 품목마다 새 제조소 배정", "미기재 품목을 최다 등록 제조소에 배정"]
     fig, ax = structure_canvas("s06_scenarios", 216, 17, 44, 10)
     bars = ax.barh(labels, medians, color=[TEAL,GREY,RUST], height=.50)
