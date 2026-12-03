@@ -10,6 +10,11 @@
 | 5. 부족 예상일 | [window_counts.csv](입력/window_counts.csv), [window_profiles.csv](입력/window_profiles.csv), [factory_profiles.csv](입력/factory_profiles.csv), [calendar_counts.json](입력/calendar_counts.json) | 실제 날짜와 재배치 100회에 대한 구간별 집계, 제조소별 업체·성분 구성, 기간 선정 건수 |
 | 6. 월별 제조소 일치율 | [month_counts.csv](입력/month_counts.csv) | 달력월과 월초부터 30일간의 품목·제조소·일치 품목쌍 수 |
 
+| 수탁업체 연구 | 입력 파일 | 분석 단위 |
+| --- | --- | --- |
+| 허가 상세 위탁업체 표기 | [수탁업체_표기빈도.csv](입력/수탁업체_표기빈도.csv) | 42,711개 허가 상세의 `CNSGN_MANUF` 기재 여부와 원문 예시 27종의 빈도. 그 밖의 기재 표기와 미기재는 따로 합산했다. |
+| 보고 연결 규격군의 수탁업체 | [spec_contractor_groups.csv](입력/spec_contractor_groups.csv) | 연구 제공 연결 집계표의 ‘규격군_주’ 시트에서 333개 규격군을 단일·복합성분 및 허가업체 수(1곳·2곳 이상)로 나눠 합산한 4행. 같은 수탁업체가 복수 허가업체에서 관측된 군을 셌다. |
+
 ## 출처
 
 - 식품의약품안전처의 2026년 11월 6일 수집본을 사용해 품목기준코드로 허가·제조소 자료를 연결했다. [의약품 제품 허가정보](https://www.data.go.kr/data/15095677/openapi.do) · [묶음의약품정보서비스](https://www.data.go.kr/data/15063908/openapi.do)

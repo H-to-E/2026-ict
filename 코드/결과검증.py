@@ -114,14 +114,17 @@ def main():
     check_structure(check)
     check_reports(check)
     check_calendar(check)
-    for name in ["fig01", "fig02", "fig03", "fig04", "slide05_cohort", "slide05_hhi_distribution",
-                 "slide06_hhi_sensitivity", "slide12_holders", "slide12_ingredients", "slide13_similarity"]:
+    figures = {"fig01": 720, "fig02": 720, "fig03": 720, "fig04": 720,
+               "slide04_scatter": 600, "slide05_cohort": 600, "slide05_hhi_distribution": 600,
+               "slide06_hhi_sensitivity": 600, "slide07_removal": 600, "slide08_report_groups": 600,
+               "slide12_holders": 600, "slide12_ingredients": 600, "slide13_similarity": 600}
+    for name, expected_dpi in figures.items():
         # 원고에서 읽은 기준값은 위에서 대조하고, 저장한 그림 파일의 무결성과 해상도도 확인한다.
         path = ROOT / "시각화" / (name + ".png")
         with Image.open(path) as image:
             dpi = min(image.info.get("dpi", (0, 0)))
             image.verify()
-        check("그림 파일", f"{name} (DPI)", round(dpi), 720)
+        check("그림 파일", f"{name} (DPI)", round(dpi), expected_dpi)
 
     with (RESULTS / "검증.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))

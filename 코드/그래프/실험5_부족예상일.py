@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-
-from 그림설정 import OUT, RESULTS, configure_paper, finish, korean_font, GRAY, NAVY, AMBER, GREY, RUST, TEAL, GRID, save_chart, set_style
+from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+                    GRAY, NAVY, AMBER, GRID, reporting_style, reporting_canvas, AXIS_SIZE, TICK)
 
 
 def patterns(means):
@@ -33,51 +33,52 @@ def patterns(means):
     finish(fig, "fig04.png")
 
 
-def histogram(reassigned, observed, file):
-    # 막대에는 날짜를 섞은 100회 결과만 넣고 실제 관측값을 독립된 선으로 표시한다.
-    mean = reassigned.mean()
-    width = 0.005
-    lo = np.floor(min(reassigned.min(), observed) / width) * width
-    hi = np.ceil(max(reassigned.max(), observed) / width) * width
-    bins = np.linspace(lo, hi, round((hi-lo) / width) + 1)
-    fig, ax = plt.subplots(figsize=(7, 2.90))
-    fig.subplots_adjust(left=0.115, right=0.965, bottom=0.235, top=0.865)
-    counts, _, _ = ax.hist(reassigned, bins=bins, color="#849498", edgecolor="white", linewidth=0.75)
-    ax.set_ylim(0, np.ceil((max(counts)+1)/5)*5)
-    ax.axvline(mean, color="#215665", ls="--", lw=1.6)
-    ax.axvline(observed, color="#AD552A", lw=1.9)
-    trans = ax.get_xaxis_transform()
-    ax.text(mean, 1.015, f"재배치 평균 {mean:.4f}", transform=trans,
-            ha="center", va="bottom", fontsize=10.8, color="#215665")
-    ax.text(observed, 1.015, f"실제 예상일 {observed:.4f}", transform=trans,
-            ha="center", va="bottom", fontsize=10.8, color="#AD552A")
-    ax.set(xlim=(lo-width*0.5, hi+width), xlabel="제조소 제거군과의 구성 유사도",
-           ylabel="날짜 재배치 횟수")
-    ax.set_yticks(np.arange(0, ax.get_ylim()[1]+1, 5))
-    ax.grid(axis="y", color="#DDE4E3", lw=0.65)
-    save_chart(fig, file)
-
-
-def pattern_panels(means, folder):
-    # 발표 화면에서 두 지표의 이름과 단위를 구별할 수 있도록 각각 저장한다.
-    panels = [
-        ("holder_spread", "업체 다양성", 1, 1.1, [0, .5, 1], ".3f", "slide12_holders.png"),
-        ("ingredient_repeat", "동일 성분 품목 쌍의 비율(%)", 100, 50,
-         [0, 10, 20, 30, 40, 50], ".2f", "slide12_ingredients.png"),
-    ]
+def slide_group_metrics(table):
+    columns = ["shuffled_window_mean", "report_window_mean", "size_matched_factory_mean"]
     labels = ["날짜 재배치", "실제 부족 예상일", "제조소 제거"]
-    for feature, title, factor, upper, ticks, fmt, filename in panels:
-        values = means.loc[feature] * factor
-        fig, ax = plt.subplots(figsize=(4.7, 2.65))
-        fig.subplots_adjust(left=.11, right=.98, bottom=.17, top=.88)
-        bars = ax.bar(labels, values, color=[GREY, RUST, TEAL], width=.51)
-        ax.set_title(title, loc="left", fontsize=12, pad=4)
-        ax.set_ylim(0, upper)
-        ax.set_yticks(ticks)
-        ax.tick_params(length=0, pad=4)
+    charts = [
+        ("holder_spread", "업체 다양성", 1, 1.1, [0, .5, 1], 3, "slide12_holders.png"),
+        ("ingredient_repeat", "동일 성분 품목 쌍의 비율(%)", 100, 50, [0,10,20,30,40,50], 2, "slide12_ingredients.png"),
+    ]
+    for feature, title, scale, upper, ticks, decimals, filename in charts:
+        values = table.loc[feature,columns].astype(float).to_numpy() * scale
+        fig, ax = reporting_canvas((5285880, 2980080))
+        fig.subplots_adjust(left=.111, right=.98, bottom=.185, top=.835)
+        bars = ax.bar(labels, values, width=.51, color=[GRAY, AMBER, NAVY])
+        ax.set_title(title, loc="left", fontsize=AXIS_SIZE, pad=6)
+        ax.set(ylim=(0, upper), yticks=ticks)
+        ax.tick_params(length=0, pad=6)
+        ax.spines["left"].set_visible(False)
         ax.grid(axis="y", color=GRID, linewidth=.65)
-        ax.bar_label(bars, labels=[format(v, fmt) for v in values], padding=3, fontsize=11)
-        save_chart(fig, folder / filename)
+        ax.bar_label(bars, labels=[f"{v:.{decimals}f}" for v in values], padding=3, fontsize=TICK)
+        save_chart(fig, OUT / filename)
+
+
+def slide_histogram(data):
+    trials = pd.read_csv(data / "permutations.csv").query("scenario == 'primary_30'")
+    strata = pd.read_csv(data / "size_comparison.csv").query("scenario == 'primary_30'")
+    scores = trials["similarity"].to_numpy()
+    observed = np.average(strata["similarity"], weights=strata["windows"])
+    average = scores.mean()
+    width = .005
+    lower = np.floor(min(scores.min(), observed) / width) * width
+    upper = np.ceil(max(scores.max(), observed) / width) * width
+    bins = np.linspace(lower, upper, round((upper-lower)/width)+1)
+    fig, ax = reporting_canvas((8572320, 3551040))
+    fig.subplots_adjust(left=.10, right=.955, bottom=.213, top=.854)
+    counts, _, _ = ax.hist(scores, bins=bins, color=GRAY, edgecolor="white", linewidth=.75)
+    maximum = np.ceil((counts.max()+1)/5)*5
+    ax.set(ylim=(0,maximum), xlim=(lower-width*.5,upper+width),
+           yticks=np.arange(0,maximum+1,5), xticks=np.arange(.74,.815,.01),
+           xlabel="제조소 제거군과의 구성 유사도", ylabel="날짜 재배치 횟수")
+    ax.tick_params(length=3)
+    ax.axvline(average, color=NAVY, ls="--", lw=1.6)
+    ax.axvline(observed, color=AMBER, lw=1.9)
+    for x,txt,color in [(average, "재배치 평균", NAVY), (observed, "실제 예상일", AMBER)]:
+        ax.text(x, 1.029, f"{txt} {x:.4f}", transform=ax.get_xaxis_transform(),
+                ha="center", va="bottom", fontsize=AXIS_SIZE, color=color)
+    ax.grid(axis="y", color=GRID, lw=.65)
+    save_chart(fig, OUT / "slide13_similarity.png")
 
 
 def main():
@@ -91,13 +92,9 @@ def main():
         configure_paper(font)
         patterns(means)
     with plt.rc_context():
-        set_style(font)
-        draws = pd.read_csv(folder / "permutations.csv")
-        trials = draws.loc[draws["scenario"] == "primary_30", "similarity"].to_numpy()
-        comparison = pd.read_csv(folder / "comparison.csv").set_index("scenario")
-        histogram(trials, comparison.at["primary_30", "observed"], OUT / "slide13_similarity.png")
-        plt.rcParams.update({"axes.spines.left": False, "font.size": 11})
-        pattern_panels(means, OUT)
+        reporting_style()
+        slide_group_metrics(means)
+        slide_histogram(folder)
 
 
 if __name__ == "__main__":

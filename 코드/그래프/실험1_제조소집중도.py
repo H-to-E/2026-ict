@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import StrMethodFormatter
 
-from 그림설정 import OUT, RESULTS, configure_paper, finish, korean_font, AMBER, GRAY, GRID, NAVY, TEAL, GREY, RUST, AXIS, INK, save_chart, set_style
+from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+                    AMBER, GRAY, GRID, NAVY, RUST, TEAL, GREY, TICK, AXIS_SIZE, structure_style, structure_canvas)
 
 
 def holders_sites(groups):
@@ -37,97 +38,107 @@ def holders_sites(groups):
     finish(fig, "fig01.png")
 
 
-def concentration_line(hhi, file):
-    # 규격군별 HHI를 정렬해 중앙값 및 한 제조소에 집중된 군의 비율을 표시한다.
-    ordered = hhi.sort_values().to_numpy()
-    ranks = np.arange(1, len(ordered) + 1)
-    median_hhi = np.median(ordered)
-    median_rank = (len(ordered) + 1) / 2
-    single = int(np.count_nonzero(ordered == 1))
-    n = len(ordered)
-
-    fig, ax = plt.subplots(figsize=(7.0, 2.55))
-    fig.subplots_adjust(left=0.13, right=0.973, bottom=0.242, top=0.94)
-    ax.step(ranks, ordered, where="post", color=TEAL, linewidth=2.0)
-    ax.scatter(median_rank, median_hhi, s=29, color=RUST, zorder=3)
-    ax.annotate(f"중앙값 {median_hhi:.4f}", xy=(median_rank, median_hhi),
-                xytext=(-15, 16), textcoords="offset points", ha="right",
-                color=RUST, fontsize=10, arrowprops=dict(arrowstyle="-", color=RUST, lw=0.8))
-    if single:
-        center_rank = (n - single + 1 + n) / 2
-        ax.annotate(f"HHI = 1\n{single}개 규격군 ({single / n:.1%})",
-                    xy=(center_rank, 1), xytext=(0, -16), textcoords="offset points",
-                    ha="center", va="top", fontsize=9.8, color=TEAL,
-                    arrowprops=dict(arrowstyle="-", color=TEAL, lw=0.7))
-    ax.set(xlim=(1, n), ylim=(0, 1.075), xlabel="규격군 순위 (HHI가 낮은 순)",
-           ylabel="제조소 집중도 (HHI)")
-    ax.set_xticks(sorted({1, *range(50, n - 14, 50), n}))
-    ax.set_yticks([0, 0.25, 0.50, 0.75, 1], ["0", "0.25", "0.50", "0.75", "1.00"])
-    ax.grid(axis="y", color=GRID, linewidth=0.65)
-    save_chart(fig, file)
+def slide_scatter(groups):
+    counts = groups.groupby(["holders", "site_labels"]).size().rename("n").reset_index()
+    assert len(groups) == 1149
+    fig, ax = structure_canvas("s04_scatter", 51, 9, 44, 46)
+    for lo, hi, area, label in [(1,1,18,"1"), (2,9,50,"2–9"), (10,np.inf,117,"10 이상")]:
+        part = counts[counts.n.between(lo, hi)]
+        focus = (part.holders >= 5) & (part.site_labels == 1)
+        ax.scatter(part.holders, part.site_labels, s=area, c=np.where(focus,RUST,TEAL),
+                   alpha=.8, edgecolors="white", linewidths=.3, label=label)
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log", base=2)
+    ax.plot([1,32],[1,32], ls="--", lw=.85, color=GREY, zorder=0)
+    ax.set(xlim=(.80,126), ylim=(.72,36), xlabel="허가업체 수(곳)", ylabel="등록 제조소 수(곳)")
+    xticks, yticks = [1,2,4,8,16,32,64], [1,2,4,8,16,32]
+    ax.set_xticks(xticks, map(str,xticks))
+    ax.set_yticks(yticks, map(str,yticks))
+    ax.minorticks_off()
+    ax.grid(color=GRID, linewidth=.65)
+    ax.legend(title="같은 좌표의 성분군 수", title_fontsize=AXIS_SIZE, loc="lower center",
+              bbox_to_anchor=(.52,1.012), ncol=3, frameon=False, borderaxespad=0,
+              handlelength=.9, handletextpad=.24, columnspacing=1.1, borderpad=0,
+              labelspacing=.18)
+    save_chart(fig, OUT / "slide04_scatter.png")
 
 
-def scenario_chart(groups, file):
-    # 미기재 품목의 제조소를 두 방식으로 배정한 뒤 같은 규격군들에서 중앙값을 비교한다.
-    columns = ["observed_hhi", "each_missing_product_new_distinct_site_hhi",
-               "all_missing_products_largest_observed_site_hhi"]
-    medians = groups[columns].median()
-    labels = ["제조소 기재 품목만", "미기재 품목마다 새 제조소 배정", "미기재 품목을 최다 등록 제조소에 배정"]
-
-    fig, ax = plt.subplots(figsize=(7.0, 2.55), layout="constrained")
-    bars = ax.barh(labels, medians, color=[TEAL, GREY, RUST], height=0.50)
+def slide_selection(stages):
+    counts = stages["남은 품목"]
+    assert counts.tolist() == [31205,4102,2145]
+    fig, ax = structure_canvas("s05_selection", 88, 9, 39, 4)
+    bars = ax.barh(stages["선정 단계"], counts, height=.53, color=[GREY,GREY,TEAL])
     ax.invert_yaxis()
-    ax.bar_label(bars, fmt="%.4f", padding=4, fontsize=10.5, color=INK)
-    ax.set(xlim=(0, 1.0), xlabel="규격군별 HHI 중앙값")
-    ax.set_xticks([0, 0.25, 0.50, 0.75, 1], ["0", "0.25", "0.50", "0.75", "1.00"])
-    ax.tick_params(axis="y", length=0, pad=6)
-    ax.margins(y=0.17)
-    ax.grid(axis="x", color=GRID, linewidth=0.65)
-    save_chart(fig, file)
-
-
-def selection(stages, file):
-    # 논문 표 1의 남은 품목 수를 선정 순서대로 표시한다.
-    counts = stages.set_index("stage").loc[["base", "oral_eligible", "oral_observed"], "count"]
-    fig, ax = plt.subplots(figsize=(6.2, 2.35), layout="constrained")
-    bars = ax.barh(["기본 분석 대상", "규격 조건 충족", "제조소 연결 확인"], counts, height=0.53,
-                   color=["#849498", "#849498", "#215665"])
-    ax.invert_yaxis()
-    ax.bar_label(bars, labels=[f"{n:,}" for n in counts], padding=5)
-    ax.set_xlim(0, counts.max() * 1.20)
-    ax.set_xticks([0, 10000, 20000, 30000])
+    ax.bar_label(bars, labels=[f"{v:,}" for v in counts], padding=4, fontsize=TICK)
+    ax.set_xlim(0, counts.max()*1.22)
+    ax.set_xticks([0,10000,20000,30000])
     ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
-    ax.tick_params(length=0)
-    ax.set_xlabel("남은 품목 수(개)")
-    ax.grid(axis="x", color="#DDE4E3", linewidth=0.6)
-    save_chart(fig, file)
+    ax.spines["left"].set_visible(False)
+    ax.tick_params(length=0, pad=3)
+    ax.set_xlabel("남은 품목 수(개)", labelpad=1.5)
+    ax.grid(axis="x", color=GRID, linewidth=.65)
+    save_chart(fig, OUT / "slide05_cohort.png")
+
+
+def observed_hhi(groups):
+    ordered = groups["observed_hhi"].sort_values().to_numpy()
+    ranks = np.arange(1, len(ordered)+1)
+    median = np.median(ordered)
+    median_rank = (len(ordered)+1)/2
+    single = int(np.count_nonzero(ordered==1))
+    n = len(ordered)
+    assert n == 285 and single == 136 and round(median,4) == .7025
+    fig, ax = structure_canvas("s05_hhi", 63, 14, 42, 6)
+    ax.step(ranks, ordered, where="post", color=TEAL, linewidth=1.8)
+    ax.scatter(median_rank, median, s=30, color=RUST, zorder=3)
+    ax.annotate(f"중앙값 {median:.4f}", (median_rank,median),
+                xytext=(-15,14), textcoords="offset points", ha="right",
+                color=RUST, fontsize=TICK, arrowprops={"arrowstyle":"-", "color":RUST, "lw":.75})
+    center_rank = (n-single+1+n)/2
+    ax.annotate(f"HHI = 1\n{single}개 규격군 ({single/n:.1%})", (center_rank,1),
+                xytext=(0,-14), textcoords="offset points", ha="center", va="top",
+                fontsize=TICK, color=TEAL, linespacing=1.0,
+                arrowprops={"arrowstyle":"-", "color":TEAL, "lw":.75})
+    ax.set(xlim=(1,n), ylim=(0,1.075), xlabel="규격군 순위 (HHI가 낮은 순)", ylabel="제조소 집중도 (HHI)")
+    ax.set_xticks(sorted({1,*range(50,n-14,50),n}))
+    ax.set_yticks([0,.25,.5,.75,1], ["0","0.25","0.50","0.75","1.00"])
+    ax.tick_params(pad=2.5)
+    ax.xaxis.labelpad = 2
+    ax.grid(axis="y", color=GRID, linewidth=.65)
+    save_chart(fig, OUT / "slide05_hhi_distribution.png")
+
+
+def scenario_hhi(groups):
+    medians = groups[["observed_hhi", "each_missing_product_new_distinct_site_hhi",
+                      "all_missing_products_largest_observed_site_hhi"]].median()
+    assert medians.round(4).tolist() == [.7025,.28,.8347]
+    labels = ["제조소 기재 품목만", "미기재 품목마다 새 제조소 배정", "미기재 품목을 최다 등록 제조소에 배정"]
+    fig, ax = structure_canvas("s06_scenarios", 216, 17, 44, 10)
+    bars = ax.barh(labels, medians, color=[TEAL,GREY,RUST], height=.50)
+    ax.invert_yaxis()
+    ax.bar_label(bars, fmt="%.4f", padding=5, fontsize=TICK)
+    ax.set(xlim=(0,1), xlabel="규격군별 HHI 중앙값")
+    ax.set_xticks([0,.25,.5,.75,1], ["0","0.25","0.50","0.75","1.00"])
+    ax.tick_params(axis="y", length=0, pad=6, labelsize=TICK)
+    ax.margins(y=.17)
+    ax.grid(axis="x", color=GRID, linewidth=.65)
+    save_chart(fig, OUT / "slide06_hhi_sensitivity.png")
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    structure = RESULTS / "01_제조소집중도"
-    font = korean_font()
+    source = RESULTS / "01_제조소집중도"
+    groups = pd.read_csv(source / "ingredient_groups.csv")
     with plt.rc_context():
-        configure_paper(font)
-        holders_sites(pd.read_csv(structure / "ingredient_groups.csv"))
+        configure_paper(korean_font())
+        holders_sites(groups)
     with plt.rc_context():
-        set_style(font)
-        hhi = pd.read_csv(structure / "oral_solid_refined_missing_product_scenarios.csv")
-        concentration_line(hhi["observed_hhi"], OUT / "slide05_hhi_distribution.png")
-        scenario_chart(hhi, OUT / "slide06_hhi_sensitivity.png")
-    # 선정 단계 그래프는 발표 원본과 같은 축 너비·글꼴 설정으로 그린다.
-    with plt.rc_context():
-        plt.rcdefaults()
-        plt.rcParams.update({
-            "font.family": "sans-serif", "font.size": 11,
-            "font.sans-serif": ["Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic",
-                                "Noto Sans CJK KR", "Noto Sans CJK JP", font, "DejaVu Sans"],
-            "axes.unicode_minus": False, "axes.axisbelow": True,
-            "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
-            "axes.edgecolor": AXIS, "axes.labelcolor": INK, "text.color": INK,
-            "xtick.color": INK, "ytick.color": INK,
-        })
-        selection(pd.read_csv(structure / "cohorts.csv"), OUT / "slide05_cohort.png")
+        structure_style()
+        slide_scatter(groups)
+        slide_selection(pd.read_csv(source / "table1_selection.csv"))
+        hhi = pd.read_csv(source / "oral_solid_refined_missing_product_scenarios.csv")
+        observed_hhi(hhi)
+        scenario_hhi(hhi)
 
 
 if __name__ == "__main__":

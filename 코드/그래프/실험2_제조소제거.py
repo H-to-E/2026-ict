@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-
-from 그림설정 import OUT, RESULTS, configure_paper, finish, korean_font, GRAY, NAVY, GRID
+from 그림설정 import (OUT, RESULTS, configure_paper, finish, korean_font, save_chart,
+                    GRAY, NAVY, GRID, GREY, TEAL, TICK, structure_style, structure_canvas)
 
 
 def removal(data):
@@ -32,12 +32,36 @@ def removal(data):
     finish(fig, "fig02.png")
 
 
+def slide_removal(data):
+    d = data.loc[data["metric"] == "products_full"].sort_values("k")
+    assert d.k.tolist() == [1,7,13] and d.targeted.tolist() == [120,513,808]
+    fig, ax = structure_canvas("s07_removal", 63, 12, 48, 39)
+    x = np.arange(len(d))
+    for offset, color, values, label, fmt in [
+            (-.18,TEAL,d.targeted,"연결 품목 수 상위",".0f"),
+            (.18,GREY,d.random_mean,"무작위 평균",".1f")]:
+        bars = ax.bar(x+offset, values, width=.33, color=color, label=label)
+        ax.bar_label(bars, labels=[format(v,fmt) for v in values], padding=3, fontsize=TICK)
+    ax.set_xticks(x, d.k.astype(str))
+    ax.set_xlabel("제거한 등록 제조소 수(곳)")
+    ax.set_ylabel("모든 연결을 잃은 품목 수(개)")
+    ax.set_yticks([0,200,400,600,800])
+    ax.set_ylim(0,950)
+    ax.grid(axis="y", color=GRID, linewidth=.65)
+    ax.legend(loc="lower center", bbox_to_anchor=(.50,1.03), ncol=2, frameon=False,
+              handlelength=1.05, columnspacing=1.15, handletextpad=.48, borderaxespad=0)
+    save_chart(fig, OUT / "slide07_removal.png")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    font = korean_font()
+    data = pd.read_csv(RESULTS / "02_제조소제거" / "removals.csv")
     with plt.rc_context():
-        configure_paper(font)
-        removal(pd.read_csv(RESULTS / "02_제조소제거" / "removals.csv"))
+        configure_paper(korean_font())
+        removal(data)
+    with plt.rc_context():
+        structure_style()
+        slide_removal(data)
 
 
 if __name__ == "__main__":
